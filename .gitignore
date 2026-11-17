@@ -5,3 +5,11 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 .env
+
+# Course material (not for the repo)
+Course Lecture Slides/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
