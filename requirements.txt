@@ -1,0 +1,9 @@
+# Runtime (dashboard + data pipeline). Tested with Python 3.12.
+dash>=4.5,<5
+plotly>=7.2,<8
+pandas>=3.0,<4
+numpy>=2.3
+pyarrow>=21
+shapely>=2.1
+scipy>=1.15
+requests>=2.32

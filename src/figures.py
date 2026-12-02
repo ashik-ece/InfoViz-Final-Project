@@ -1,0 +1,163 @@
+"""Plotly figure builders for the four linked views (A map, B calendar, C small multiples, D ECDF)."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+from src import palette as P
+from src.config import COMPLAINT_TYPES, YEARS
+from src.data import EPOCH, LayerResult, TYPES, YEAR_START
+
+FONT = dict(family="Inter, 'Helvetica Neue', Arial, sans-serif", size=12, color=P.INK)
+OPACITY = {0: 0.35, 1: 0.65, 2: 1.0}      # certainty class -> opacity (uncertainty is quiet, not loud)
+GEOJSON_URL = "/assets/tracts_simplified.geojson"
+
+
+def _hover(t: pd.DataFrame) -> pd.Series:
+    inc = t.income.map(lambda v: f"${v:,.0f}" if pd.notna(v) else "n/a")
+    cert = t.cert.map({0: "low certainty", 1: "medium certainty", 2: "high certainty"})
+    return ("<b>" + t.nta + "</b> (" + t.boro + ")<br>Population " + t["pop"].map("{:,.0f}".format)
+            + " · median income " + inc + "<br>" + t.detail + "<br>" + cert)
+
+
+def map_figure(res: LayerResult, selected_idx: list[int] | None, tracts: pd.DataFrame, uirev: str) -> go.Figure:
+    t = res.table.copy()
+    t["hover"] = _hover(t) if len(t) and res.colorbar_title else ""
+    fig = go.Figure()
+    # base layer: every tract in scope in neutral grey so tracts without data are visible as "no data"
+    fig.add_trace(go.Choropleth(geojson=GEOJSON_URL, locations=t.geoid, z=np.zeros(len(t)), showscale=False,
+                                colorscale=[[0, "#E6E6E6"], [1, "#E6E6E6"]], marker_line_color="white", marker_line_width=0.3,
+                                hoverinfo="skip", name="base"))
+    scale = P.DIVERGING if res.diverging else P.SEQUENTIAL
+    selset = set(selected_idx) if selected_idx else set()
+    first = True
+    for cert in (0, 1, 2):
+        for in_sel in ((True, False) if selset else (None,)):
+            sub = t[(t.cert == cert) & t.z.notna()]
+            if in_sel is not None:
+                sub = sub[sub.idx.isin(selset) == in_sel]
+            if not len(sub):
+                continue
+            op = OPACITY[cert] * (0.28 if in_sel is False else 1.0)      # focus on the selection, dim the rest
+            fig.add_trace(go.Choropleth(
+                geojson=GEOJSON_URL, locations=sub.geoid, z=sub.z, zmin=res.zmin, zmax=res.zmax, colorscale=scale,
+                marker_opacity=op, marker_line_color="white", marker_line_width=0.3,
+                selected=dict(marker=dict(opacity=op)), unselected=dict(marker=dict(opacity=op)),     # plotly must not re-dim
+                text=sub.hover, hovertemplate="%{text}<extra></extra>", showscale=first and bool(res.colorbar_title),
+                colorbar=dict(title=dict(text=res.colorbar_title.replace("<br>", " "), font=dict(size=11), side="top"),
+                              tickvals=res.tickvals, ticktext=res.ticktext, orientation="h", thickness=12, len=0.40, x=0.08, y=1.0,
+                              xanchor="left", yanchor="top", tickfont=dict(size=11), outlinewidth=0),
+                name=f"certainty {cert}"))
+            first = False
+    # selection outline (enclosure): selected tracts get a dark border
+    if selected_idx:
+        geo = tracts.loc[list(selected_idx), "geoid"]
+        geo = geo[geo.isin(t.geoid)]
+        fig.add_trace(go.Choropleth(geojson=GEOJSON_URL, locations=geo, z=np.ones(len(geo)), showscale=False,
+                                    colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], marker_line_color=P.SELECTION,
+                                    marker_line_width=1.6, hoverinfo="skip", name="selection"))
+    # invisible centroid points: they provide box/lasso/click selection (choropleth traces cannot be brushed everywhere)
+    cen = tracts.loc[t.idx]
+    fig.add_trace(go.Scattergeo(lon=cen.lon, lat=cen.lat, customdata=t.idx, mode="markers", name="select",
+                                marker=dict(size=9, color="rgba(0,0,0,0.0)"), hoverinfo="skip", showlegend=False,
+                                selected=dict(marker=dict(color=P.SELECTION, size=4, opacity=0.9)),
+                                unselected=dict(marker=dict(opacity=0.0))))
+    if not res.colorbar_title:          # layer not available for this complaint type: say so on the map itself
+        fig.add_annotation(text=f"<b>Not available for this complaint type</b><br>{res.note}", xref="paper", yref="paper", x=0.5, y=0.5,
+                           showarrow=False, align="center", bgcolor="rgba(255,255,255,0.92)", bordercolor="#8C8C8C", borderwidth=1,
+                           borderpad=8, font=dict(size=13, color=P.INK))
+    pad = 0.01
+    fig.update_geos(visible=False, projection_type="mercator", bgcolor="rgba(0,0,0,0)",
+                    lonaxis_range=[cen.lon.min() - pad, cen.lon.max() + pad], lataxis_range=[cen.lat.min() - pad, cen.lat.max() + pad])
+    fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), font=FONT, paper_bgcolor="white", showlegend=False,
+                      dragmode="select", clickmode="event+select", uirevision=uirev, hoverlabel=dict(font_size=12, align="left"))
+    return fig
+
+
+def calendar_figure(daily: np.ndarray, y0: int, y1: int, title_type: str) -> go.Figure:
+    years = list(range(y0, y1 + 1))
+    zmax = max(float(np.percentile(daily[daily > 0], 97)) if (daily > 0).any() else 1.0, 1.0)
+    fig = make_subplots(rows=len(years), cols=1, shared_xaxes=False, vertical_spacing=0.035 if len(years) > 3 else 0.06)
+    for r, y in enumerate(years, 1):
+        dates = pd.date_range(f"{y}-01-01", f"{y}-12-31")
+        jan1_wd = dates[0].weekday()
+        wk = (dates.dayofyear - 1 + jan1_wd) // 7
+        z = np.full((7, 54), np.nan)
+        txt = np.full((7, 54), "", dtype=object)
+        vals = daily[(dates - EPOCH).days]
+        z[dates.weekday, wk] = vals
+        txt[dates.weekday, wk] = [f"{d:%a %d %b %Y}: {int(v):,} requests" for d, v in zip(dates, vals)]
+        fig.add_trace(go.Heatmap(z=z, text=txt, hovertemplate="%{text}<extra></extra>", zmin=0, zmax=zmax,
+                                 colorscale=P.SEQUENTIAL, xgap=1, ygap=1, showscale=(r == 1),
+                                 colorbar=dict(title=dict(text="Requests<br>per day", font=dict(size=11)), thickness=10, len=0.9,
+                                               tickfont=dict(size=10), outlinewidth=0)), row=r, col=1)
+        month_starts = [(pd.Timestamp(f"{y}-{m:02d}-01").dayofyear - 1 + jan1_wd) // 7 for m in range(1, 13)]
+        fig.update_xaxes(tickvals=month_starts if r == len(years) else [], ticktext=list("JFMAMJJASOND") if r == len(years) else [],
+                         showgrid=False, zeroline=False, row=r, col=1, tickfont=dict(size=10))
+        fig.update_yaxes(autorange="reversed", tickvals=[0, 2, 4], ticktext=["Mon", "Wed", "Fri"], showgrid=False, zeroline=False,
+                         row=r, col=1, tickfont=dict(size=9))
+        fig.add_annotation(xref="paper", yref=f"y{'' if r == 1 else r} domain", x=-0.075, y=0.5, text=f"<b>{y}</b>",
+                           showarrow=False, xanchor="right", font=dict(size=11))
+    fig.update_layout(margin=dict(l=78, r=10, t=4, b=22), font=FONT, paper_bgcolor="white", plot_bgcolor="white",
+                      height=max(260, 62 * len(years) + 40))
+    return fig
+
+
+def small_multiples(sel_rates: dict[str, np.ndarray], city_rates: dict[str, np.ndarray], y0: int, y1: int,
+                    active: str, differs: bool) -> go.Figure:
+    m0, m1 = (y0 - 2019) * 12, (y1 - 2019 + 1) * 12
+    months = pd.date_range("2019-01-01", periods=72, freq="MS")[m0:m1]
+    ymax = max(max(v[m0:m1].max() for v in city_rates.values()), max(v[m0:m1].max() for v in sel_rates.values())) * 1.08
+    titles = [f"<b>{COMPLAINT_TYPES[c]['short']}</b>" if c == active else COMPLAINT_TYPES[c]["short"] for c in TYPES]
+    fig = make_subplots(rows=2, cols=3, subplot_titles=titles, shared_yaxes=True, shared_xaxes=True,
+                        horizontal_spacing=0.03, vertical_spacing=0.14)
+    for i, c in enumerate(TYPES):
+        r, col = divmod(i, 3)
+        r, col = r + 1, col + 1
+        show = i == 0
+        fig.add_trace(go.Scatter(x=months, y=city_rates[c][m0:m1], mode="lines", name="City overall", showlegend=show,
+                                 line=dict(color=P.CITY_GREY, width=1.6, dash="dot" if differs else "solid"),
+                                 hovertemplate="%{x|%b %Y}: %{y:.0f} per 100k<extra>City</extra>"), row=r, col=col)
+        if differs:
+            fig.add_trace(go.Scatter(x=months, y=sel_rates[c][m0:m1], mode="lines", name="Selected tracts", showlegend=show,
+                                     line=dict(color=P.SELECTION, width=2.2),
+                                     hovertemplate="%{x|%b %Y}: %{y:.0f} per 100k<extra>Selected</extra>"), row=r, col=col)
+    fig.update_yaxes(range=[0, ymax], showgrid=True, gridcolor="#EAEAEA", tickfont=dict(size=10), zeroline=False)
+    fig.update_xaxes(showgrid=False, tickfont=dict(size=10), tickformat="%Y")
+    for i, a in enumerate(fig.layout.annotations):     # left-align panel titles (direct labels)
+        axis = fig.layout["xaxis" if i == 0 else f"xaxis{i + 1}"]
+        a.update(xanchor="left", x=axis.domain[0], font=dict(size=12))
+    fig.update_layout(margin=dict(l=40, r=10, t=26, b=24), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=330,
+                      legend=dict(orientation="h", y=1.18, x=0.0, font=dict(size=11)))
+    return fig
+
+
+def ecdf_figure(curves: dict, has_selection: bool, active: str) -> go.Figure:
+    grid = np.logspace(np.log10(1 / 144), np.log10(365), 260)
+    fig = go.Figure()
+    for k in (0, 1, 2):
+        v = curves[k]
+        if len(v) < 5:
+            continue
+        spec = P.TIER[k]
+        fig.add_trace(go.Scatter(x=grid, y=np.searchsorted(v, grid, side="right") / len(v), mode="lines", name=spec["label"],
+                                 line=dict(color=spec["color"], width=2.4, dash=spec["dash"]),
+                                 hovertemplate="%{y:.0%} closed within %{x:.2f} days<extra>" + spec["label"] + "</extra>"))
+    v = curves["sel"]
+    if has_selection and len(v) >= 5:
+        fig.add_trace(go.Scatter(x=grid, y=np.searchsorted(v, grid, side="right") / len(v), mode="lines", name="Selected tracts",
+                                 line=dict(color=P.SELECTION, width=3.2),
+                                 hovertemplate="%{y:.0%} closed within %{x:.2f} days<extra>Selected tracts</extra>"))
+    for q, lab in ((0.5, "median"), (0.9, "90th percentile")):
+        fig.add_hline(y=q, line=dict(color="#BDBDBD", width=1, dash="dot"), annotation_text=lab, annotation_position="bottom right",
+                      annotation_font=dict(size=10, color=P.MUTED))
+    fig.update_xaxes(type="log", title="Days to close (log scale)", tickvals=[1 / 24, 0.25, 1, 3, 7, 30, 90, 365],
+                     ticktext=["1 h", "6 h", "1 d", "3 d", "1 wk", "30 d", "90 d", "1 yr"], showgrid=True, gridcolor="#EFEFEF",
+                     range=[np.log10(1 / 144), np.log10(365)])
+    fig.update_yaxes(title="Share of requests closed", tickformat=".0%", range=[0, 1.02], showgrid=True, gridcolor="#EFEFEF")
+    fig.update_layout(margin=dict(l=60, r=12, t=6, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=330,
+                      legend=dict(orientation="v", x=0.99, y=0.03, xanchor="right", yanchor="bottom", bgcolor="rgba(255,255,255,0.9)",
+                                  bordercolor="#D0D0D0", borderwidth=1, font=dict(size=11)))
+    return fig

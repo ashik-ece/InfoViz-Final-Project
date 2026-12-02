@@ -1,0 +1,247 @@
+{
+  "default_location_hotspots": {
+    "Noise - Residential": {
+      "centres": [
+        [
+          40.89182,
+          -73.86001
+        ],
+        [
+          40.89187,
+          -73.86017
+        ],
+        [
+          40.89237,
+          -73.85917
+        ],
+        [
+          40.89238,
+          -73.85922
+        ]
+      ],
+      "requests_dropped": 266271,
+      "share_of_type": 0.1298
+    }
+  },
+  "Noise - Residential": {
+    "requests_and_geocoded_by_year": {
+      "2019": [
+        232850,
+        230757
+      ],
+      "2020": [
+        407093,
+        406165
+      ],
+      "2021": [
+        362290,
+        361621
+      ],
+      "2022": [
+        377049,
+        376159
+      ],
+      "2023": [
+        298453,
+        297479
+      ],
+      "2024": [
+        379296,
+        378525
+      ]
+    },
+    "raw_rows": 2057031,
+    "after_dedup": 2057031,
+    "with_date_and_coords": 2050706,
+    "inside_nyc_box": 2050706,
+    "after_hotspot_filter": 1784435,
+    "assigned_to_tract": 1784350,
+    "valid_response_time": 1783786,
+    "share_points_matched_exactly": 0.9999
+  },
+  "HEAT/HOT WATER": {
+    "requests_and_geocoded_by_year": {
+      "2019": [
+        212565,
+        212479
+      ],
+      "2020": [
+        165016,
+        164990
+      ],
+      "2021": [
+        199618,
+        199547
+      ],
+      "2022": [
+        264390,
+        264380
+      ],
+      "2023": [
+        229509,
+        229496
+      ],
+      "2024": [
+        264750,
+        264719
+      ]
+    },
+    "raw_rows": 1335848,
+    "after_dedup": 1335848,
+    "with_date_and_coords": 1335611,
+    "inside_nyc_box": 1335611,
+    "after_hotspot_filter": 1335611,
+    "assigned_to_tract": 1335611,
+    "valid_response_time": 1331601,
+    "share_points_matched_exactly": 1.0
+  },
+  "Illegal Parking": {
+    "requests_and_geocoded_by_year": {
+      "2019": [
+        198346,
+        194816
+      ],
+      "2020": [
+        194281,
+        192123
+      ],
+      "2021": [
+        317982,
+        315128
+      ],
+      "2022": [
+        405943,
+        403013
+      ],
+      "2023": [
+        476809,
+        473532
+      ],
+      "2024": [
+        505728,
+        502788
+      ]
+    },
+    "raw_rows": 2099089,
+    "after_dedup": 2099089,
+    "with_date_and_coords": 2081400,
+    "inside_nyc_box": 2081400,
+    "after_hotspot_filter": 2081400,
+    "assigned_to_tract": 2081261,
+    "valid_response_time": 2081148,
+    "share_points_matched_exactly": 0.9999
+  },
+  "Street Condition": {
+    "requests_and_geocoded_by_year": {
+      "2019": [
+        88454,
+        83178
+      ],
+      "2020": [
+        52733,
+        50095
+      ],
+      "2021": [
+        73070,
+        64205
+      ],
+      "2022": [
+        79125,
+        60197
+      ],
+      "2023": [
+        64093,
+        46826
+      ],
+      "2024": [
+        71158,
+        50834
+      ]
+    },
+    "raw_rows": 428633,
+    "after_dedup": 428633,
+    "with_date_and_coords": 355335,
+    "inside_nyc_box": 355335,
+    "after_hotspot_filter": 355335,
+    "assigned_to_tract": 355229,
+    "valid_response_time": 347016,
+    "share_points_matched_exactly": 0.9998
+  },
+  "Rodent": {
+    "requests_and_geocoded_by_year": {
+      "2019": [
+        31644,
+        31108
+      ],
+      "2020": [
+        27583,
+        27280
+      ],
+      "2021": [
+        38809,
+        38410
+      ],
+      "2022": [
+        41121,
+        40791
+      ],
+      "2023": [
+        41748,
+        41563
+      ],
+      "2024": [
+        39726,
+        39475
+      ]
+    },
+    "raw_rows": 220631,
+    "after_dedup": 220631,
+    "with_date_and_coords": 218627,
+    "inside_nyc_box": 218627,
+    "after_hotspot_filter": 218627,
+    "assigned_to_tract": 218613,
+    "valid_response_time": 209093,
+    "share_points_matched_exactly": 0.9999
+  },
+  "Water System": {
+    "requests_and_geocoded_by_year": {
+      "2019": [
+        63703,
+        62793
+      ],
+      "2020": [
+        50560,
+        50340
+      ],
+      "2021": [
+        55397,
+        55000
+      ],
+      "2022": [
+        63155,
+        62195
+      ],
+      "2023": [
+        53616,
+        52921
+      ],
+      "2024": [
+        65276,
+        64235
+      ]
+    },
+    "raw_rows": 351707,
+    "after_dedup": 351707,
+    "with_date_and_coords": 347484,
+    "inside_nyc_box": 347484,
+    "after_hotspot_filter": 347484,
+    "assigned_to_tract": 347462,
+    "valid_response_time": 343226,
+    "share_points_matched_exactly": 1.0
+  },
+  "hpd_heat_hot_water_violations": {
+    "violations_total": 99916,
+    "violations_placed_in_tract": 99549
+  },
+  "acs_release": "ACS 2024 5-year"
+}

@@ -1,0 +1,71 @@
+# 311 Equity Lens
+
+Visualizing reporting propensity, need, and response-time disparities in NYC 311 service requests (2019-2024).
+NYU Tandon, CS-GY 6313 Information Visualization, final project (Ashik M John).
+
+A Python / Plotly Dash dashboard with four linked views. Raw 311 counts mostly show where people live; this tool separates
+**what residents report** (propensity), **what is verifiably wrong** (burden, from HPD violations) and **how fast agencies respond**.
+
+![dashboard](docs/screenshots/04_need_gap_heat_full_dashboard.jpg)
+
+## Run it (about 2 minutes, no download needed)
+`data/processed/` is committed, so the app runs straight after installing dependencies.
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate      # or: make setup (uses uv)
+pip install -r requirements.txt
+python app.py                                              # open http://127.0.0.1:8050
+```
+
+## Using it
+1. **Filter bar:** complaint type, years (2019-2024), borough, **layer** (Propensity, Burden, Response, Need gap) and **map encoding** (Bayesian surprise, rate per 100k, raw count).
+2. **Brush the map** (box or lasso tool in the plot toolbar, or click tracts): the calendar (B), the six small multiples (C), the response-time ECDFs (D), the insight panel and the data table all switch to the selected tracts. "Clear selection" resets.
+3. **Compare encodings:** switch *Raw count -> Rate -> Surprise* on the same complaint type to see the choropleth trap disappear.
+4. The **insight panel** writes the numbers in words (rate vs city, median and 90th-percentile response gap by income third, data caveats). The **data table** (export CSV) repeats the map values, so nothing depends on colour or hover alone.
+
+Example: *Street condition, Propensity, Bayesian surprise*: Staten Island and eastern Queens are orange (over-reported), the Bronx and central Brooklyn purple (under-reported). Complaints per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest. *Heat / hot water* shows the opposite sign, and the Need-gap layer compares complaints with verified HPD violations.
+
+## Rebuild the data from scratch (about 40 min, ~800 MB raw)
+```bash
+python -m src.fetch_tracts_acs     # 2020 tract boundaries (NYC Open Data) + ACS 5-year demographics (Census Reporter API)
+python -m src.fetch_hpd            # HPD heat / hot-water violations + MapPLUTO lot centroids (need proxy)
+python -m src.fetch_311            # 311 requests, one CSV per type-month, resumable
+python -m src.build_dataset        # clean, geocode to tracts, write data/processed/ and assets/tracts_simplified.geojson
+```
+(`make data` runs all four.) No API keys are needed. `data/raw/` is git-ignored; `data/processed/` is committed.
+
+## Project layout
+```
+app.py                   Dash layout and callbacks
+src/config.py            complaint types, years, thresholds
+src/fetch_*.py           downloaders (resumable)
+src/build_dataset.py     cleaning, tract assignment, aggregation, quality_report.json
+src/stats.py             Poisson-Gamma smoothing and Bayesian surprise
+src/data.py              query layer (map layers, selection-driven views)
+src/figures.py           Plotly figures; src/insights.py auto-generated text; src/palette.py colours
+tests/                   pytest: statistics, cleaning rules, data-layer invariants
+check_accessibility.py   colour-vision / contrast report -> docs/accessibility.md
+docs/design.md           channel table, design decisions, data-cleaning log
+docs/screenshots/        screenshots of the dashboard states
+abstract/                Phase A abstract and cover page (LaTeX)
+```
+
+## Tests and checks
+```bash
+python -m pytest -q            # 23 tests
+python check_accessibility.py  # palette contrast, greyscale and CVD simulation
+```
+
+## Data sources
+* NYC Open Data, *311 Service Requests* 2020-present (`erm2-nwe9`) and 2010-2019 (`76ig-c548`).
+* NYC Open Data, *Housing Maintenance Code Violations* (`wvxf-dwi5`), *MapPLUTO* (`64uk-42ks`), *2020 Census Tracts* (`63ge-mke6`).
+* U.S. Census Bureau ACS 5-year estimates (2020-2024) via Census Reporter: population, median household income, race, Hispanic origin.
+
+## Method and references
+Surprise map after M. Correll and J. Heer, "Surprise! Bayesian weighting for de-biasing thematic maps," IEEE TVCG 23(1), 2017.
+Reporting-propensity background: C. E. Kontokosta, B. Hong, K. Korsberg, "Equity in 311 reporting," arXiv:1710.02452, 2017.
+
+## Limitations
+Descriptive, not causal. Income terciles are tract-level (ecological). Response time is closed minus created and agencies close requests differently, so compare within a complaint type. Some requests lack coordinates (street conditions: 6% in 2019, 29% in 2024). A default-location artifact in residential noise was removed (see `docs/design.md`). Burden and need gap exist for heat / hot water only.
+
+Parts of this project (code and documentation) were drafted with an AI coding assistant.

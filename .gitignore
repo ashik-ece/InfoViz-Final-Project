@@ -13,3 +13,7 @@ Course Lecture Slides/
 *.aux
 *.log
 *.out
+
+# Raw downloads (re-created by python -m src.fetch_*; about 800 MB). data/processed/ IS committed so the app runs without them.
+data/raw/
+.pytest_cache/
