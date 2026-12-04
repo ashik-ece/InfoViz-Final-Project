@@ -3,6 +3,8 @@
 Visualizing reporting propensity, need, and response-time disparities in NYC 311 service requests (2019-2024).
 NYU Tandon, CS-GY 6313 Information Visualization, final project (Ashik M John).
 
+**Live demo: <https://ashik-ece.github.io/InfoViz-Final-Project/>** (static version, runs in the browser; no install).
+
 A Python / Plotly Dash dashboard with four linked views. Raw 311 counts mostly show where people live; this tool separates
 **what residents report** (propensity), **what is verifiably wrong** (burden, from HPD violations) and **how fast agencies respond**.
 
@@ -16,6 +18,16 @@ python3.12 -m venv .venv && source .venv/bin/activate      # or: make setup (use
 pip install -r requirements.txt
 python app.py                                              # open http://127.0.0.1:8050
 ```
+
+## Static web version (GitHub Pages)
+`site/` is a browser-only port of the dashboard with the same views, layers, encodings, linked brushing, insight panel and
+CSV table. It does not need a Python server. `python -m src.export_static` (or `make site`) pre-aggregates the 6.1M requests
+into about 5 MB of compressed arrays in `site/data/`. `site/js/app.js` recomputes the Poisson-Gamma surprise and every view
+from those arrays, using `site/js/stats.js`, a port of `src/stats.py` that `tests/test_static_site.py` checks against the Python results.
+Counts, rates, surprise and confidence intervals match the Dash app. Response-time medians, percentiles and ECDFs are
+interpolated from log-spaced bins (about 19% wide), so they can differ from the exact values by a few hours.
+Preview it locally with `make serve-site`. Each push to `main` that changes `site/` redeploys it through
+`.github/workflows/pages.yml`.
 
 ## Using it
 1. **Filter bar:** complaint type, years (2019-2024), borough, **layer** (Propensity, Burden, Response, Need gap) and **map encoding** (Bayesian surprise, rate per 100k, raw count).
@@ -42,6 +54,8 @@ src/fetch_*.py           downloaders (resumable)
 src/build_dataset.py     cleaning, tract assignment, aggregation, quality_report.json
 src/stats.py             Poisson-Gamma smoothing and Bayesian surprise
 src/data.py              query layer (map layers, selection-driven views)
+src/export_static.py     aggregates for the static site -> site/data/
+site/                    static GitHub Pages version (index.html, js/app.js, js/stats.js, vendored plotly.js)
 src/figures.py           Plotly figures; src/insights.py auto-generated text; src/palette.py colours
 tests/                   pytest: statistics, cleaning rules, data-layer invariants
 check_accessibility.py   colour-vision / contrast report -> docs/accessibility.md
@@ -52,7 +66,7 @@ abstract/                Phase A abstract and cover page (LaTeX)
 
 ## Tests and checks
 ```bash
-python -m pytest -q            # 23 tests
+python -m pytest -q            # 27 tests (the JS checks need Node.js)
 python check_accessibility.py  # palette contrast, greyscale and CVD simulation
 ```
 

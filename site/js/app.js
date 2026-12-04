@@ -1,0 +1,566 @@
+// 311 Equity Lens, static version: the same four linked views as app.py, computed in the browser from the
+// pre-aggregated arrays written by src/export_static.py. Mirrors src/data.py, src/figures.py and src/insights.py.
+import { estimateAlpha, histQuantile, percentile, poissonGamma } from "./stats.js";
+
+const Plotly = window.Plotly;
+const D = "data/";
+
+// ---- palette (src/palette.py) ------------------------------------------------------------------------------------
+const DIVERGING = [[0, "#5E3C99"], [0.25, "#B2ABD2"], [0.5, "#F7F7F7"], [0.75, "#FDB863"], [1, "#E66101"]];
+const SEQUENTIAL = [[0, "#F2F0F7"], [0.25, "#CBC9E2"], [0.5, "#9E9AC8"], [0.75, "#756BB1"], [1, "#54278F"]];
+const TIER = [
+  { label: "Lowest-income third", color: "#4292C6", dash: "dot" },
+  { label: "Middle-income third", color: "#2171B5", dash: "dash" },
+  { label: "Highest-income third", color: "#08306B", dash: "solid" },
+];
+const SELECTION = "#111111", CITY_GREY = "#8C8C8C", INK = "#1F1F1F", MUTED = "#595959";
+const FONT = { family: "Inter, 'Helvetica Neue', Arial, sans-serif", size: 12, color: INK };
+const OPACITY = [0.35, 0.65, 1.0];
+const HEAT = "HEAT/HOT WATER";
+const MIN_EXPECTED_FADED = 10, MIN_EXPECTED_FULL = 30, MIN_RESP_FADED = 20, MIN_RESP_FULL = 60;
+const LAYERS = [["propensity", "Propensity (what residents report)"], ["burden", "Burden (verified need, heat only)"],
+  ["response", "Response (time to close)"], ["gap", "Need gap (heat only)"]];
+const ENCODINGS = [["surprise", "Bayesian surprise"], ["rate", "Rate per 100k"], ["count", "Raw count"]];
+const PLOT_CFG = { displaylogo: false, responsive: true };
+
+// ---- DOM helpers (no innerHTML: all text goes through textContent) ----------------------------------------------
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k === "text") n.textContent = v; else n.setAttribute(k, v === true ? "" : v);
+  }
+  n.append(...children);
+  return n;
+}
+
+// ---- data loading ------------------------------------------------------------------------------------------------
+async function fetchOk(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r;
+}
+async function loadBin(name, Type) {
+  let bytes = new Uint8Array(await (await fetchOk(D + name)).arrayBuffer());
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {        // gzip (unless the server already decoded it)
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  return new Type(bytes.buffer, bytes.byteOffset, bytes.byteLength / Type.BYTES_PER_ELEMENT);
+}
+const loadJson = async (name) => (await fetchOk(D + name)).json();
+
+const S = {};          // the store
+const lazy = { hist: {}, daily: {} };
+const getHist = (k) => (lazy.hist[k] ??= loadBin(`hist_${k}.bin.gz`, Uint16Array));
+const getDaily = (k) => (lazy.daily[k] ??= loadBin(`daily_${k}.bin.gz`, Uint8Array));
+
+async function init() {
+  const [meta, tracts, geo, monthly, hpd] = await Promise.all([loadJson("meta.json"), loadJson("tracts.json"),
+    loadJson("tracts_simplified.geojson"), loadBin("monthly.bin.gz", Uint16Array), loadBin("hpd.bin.gz", Uint16Array)]);
+  Object.assign(S, { meta, tracts, geo, monthly, hpd });
+  S.T = meta.n_tracts;
+  S.B = meta.bins;
+  S.edges = meta.edges;
+  S.types = meta.types.map((t) => t.key);
+  S.short = Object.fromEntries(meta.types.map((t) => [t.key, t.short]));
+  S.years = meta.years;
+  S.pop = Float64Array.from(tracts.pop);
+  S.mapped = Uint8Array.from(tracts.mapped);
+  S.tier = Int8Array.from(tracts.tier);
+  S.idxOfGeoid = new Map(tracts.geoid.map((g, i) => [g, i]));
+  const epoch = Date.UTC(2019, 0, 1);
+  S.yearStart = Object.fromEntries([...S.years, S.years.at(-1) + 1].map((y) => [y, (Date.UTC(y, 0, 1) - epoch) / 864e5]));
+}
+
+// ---- query layer (src/data.py) -----------------------------------------------------------------------------------
+const aggCache = new Map();
+async function tractAgg(ctype, y0, y1) {
+  const key = `${ctype}|${y0}|${y1}`;
+  if (aggCache.has(key)) return aggCache.get(key);
+  const k = S.types.indexOf(ctype), T = S.T, B = S.B;
+  const hist = await getHist(k);
+  const m0 = (y0 - 2019) * 12, m1 = (y1 - 2019 + 1) * 12;
+  const n = new Float64Array(T), nValid = new Float64Array(T), med = new Float64Array(T), viol = new Float64Array(T);
+  const th = new Float64Array(T * B);           // per-tract histogram over the selected years
+  for (let i = 0; i < T; i++) {
+    const base = (k * T + i) * 72;
+    let s = 0;
+    for (let m = m0; m < m1; m++) s += S.monthly[base + m];
+    n[i] = s;
+    for (let y = y0; y <= y1; y++) viol[i] += S.hpd[(y - 2019) * T + i];
+  }
+  for (let y = y0; y <= y1; y++) {
+    const off = (y - 2019) * T * B;
+    for (let j = 0; j < T * B; j++) th[j] += hist[off + j];
+  }
+  const cityHist = new Float64Array(B);
+  for (let i = 0; i < T; i++) {
+    const h = th.subarray(i * B, (i + 1) * B);
+    let s = 0;
+    for (let b = 0; b < B; b++) { s += h[b]; cityHist[b] += h[b]; }
+    nValid[i] = s;
+    med[i] = s ? histQuantile(h, S.edges, 0.5) : NaN;
+  }
+  const res = { n, nValid, med, viol, th, cityMed: histQuantile(cityHist, S.edges, 0.5) };
+  aggCache.set(key, res);
+  return res;
+}
+
+const scopeMask = (boro) => Uint8Array.from(S.mapped, (m, i) => (m && (!boro || S.tracts.boro_code[i] === boro) ? 1 : 0));
+const fmt = (v, d = 0) => (Number.isFinite(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "n/a");
+const fx = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : "n/a");
+const sum = (a, mask) => { let s = 0; for (let i = 0; i < a.length; i++) if (!mask || mask[i]) s += a[i]; return s; };
+const pick = (a, mask) => Array.from(a).filter((_, i) => mask[i]);
+
+async function layer(ctype, y0, y1, lay, enc, boro) {
+  const agg = await tractAgg(ctype, y0, y1), T = S.T, years = y1 - y0 + 1, pop = S.pop, city = S.mapped;
+  const N = sum(agg.n, city), P = sum(pop, city);
+  const title = S.short[ctype];
+  const z = new Float64Array(T).fill(NaN), cert = new Int8Array(T), detail = new Array(T).fill("");
+  let res;
+  const unavailable = (msg) => ({ z, cert, detail, zmin: -1, zmax: 1, diverging: true, colorbarTitle: "", tickvals: [], ticktext: [],
+    headline: `${title}: layer unavailable`, note: msg });
+
+  if (lay === "response") {
+    const cm = agg.cityMed;
+    for (let i = 0; i < T; i++) {
+      const nv = agg.nValid[i];
+      if (nv >= MIN_RESP_FADED) z[i] = Math.max(-1, Math.min(1, Math.log2(agg.med[i] / cm)));
+      cert[i] = nv >= MIN_RESP_FULL ? 2 : nv >= MIN_RESP_FADED ? 1 : 0;
+      detail[i] = `Median ${fx(agg.med[i], 1)} days (n=${nv}); city median ${cm.toFixed(1)} days`;
+    }
+    res = { zmin: -1, zmax: 1, diverging: true, colorbarTitle: "Median days to close vs city median", tickvals: [-1, 0, 1],
+      ticktext: ["faster (≤½×)", "city median", "slower (≥2×)"], headline: `${title}: how long tracts wait`,
+      note: "Tracts with fewer than 20 closed requests are not coloured." };
+  } else {
+    let obs, exp, rate, what;
+    if (lay === "burden") {
+      if (ctype !== HEAT) return unavailable("No independent need proxy exists for this complaint type. Burden is available for heat / hot water (HPD violations).");
+      const V = sum(agg.viol, city);
+      obs = agg.viol; exp = Float64Array.from(pop, (p) => V * p / P); what = "HPD violations";
+      rate = Float64Array.from(agg.viol, (v, i) => (pop[i] > 0 ? v / pop[i] / years * 1e5 : NaN));
+    } else if (lay === "gap") {
+      if (ctype !== HEAT) return unavailable("The need-gap layer needs an independent need proxy; it is available for heat / hot water only.");
+      const V = sum(agg.viol, city), M = sum(city);
+      obs = agg.n; exp = Float64Array.from(agg.viol, (v) => N * (v + 0.5) / (V + 0.5 * M)); what = "311 complaints";
+      rate = Float64Array.from(agg.n, (n, i) => n / (agg.viol[i] + 0.5));
+      enc = "surprise";
+    } else {
+      obs = agg.n; exp = Float64Array.from(pop, (p) => N * p / P); what = "311 requests";
+      rate = Float64Array.from(agg.n, (n, i) => (pop[i] > 0 ? n / pop[i] / years * 1e5 : NaN));
+    }
+    const alpha = estimateAlpha(pick(obs, city), pick(exp, city).map((e) => Math.max(e, 1e-9)));
+    const pg = poissonGamma(obs, exp, alpha);
+    for (let i = 0; i < T; i++) {
+      cert[i] = exp[i] >= MIN_EXPECTED_FULL ? 2 : exp[i] >= MIN_EXPECTED_FADED ? 1 : 0;
+      detail[i] = `${what}: ${Math.round(obs[i])} observed vs ${exp[i].toFixed(1)} expected (×${pg.theta[i].toFixed(2)}, 95% CI ${pg.lo[i].toFixed(2)}–${pg.hi[i].toFixed(2)})`;
+    }
+    if (enc === "count") {
+      const zmax = percentile(pick(obs, city), 97);
+      z.set(obs);
+      res = { zmin: 0, zmax, diverging: false, colorbarTitle: `${what} (total)`, tickvals: [0, zmax], ticktext: ["0", `${fmt(zmax)}+`],
+        headline: `${title}: raw counts (mostly shows where people live)`, note: "Raw counts mostly track population: the choropleth trap." };
+    } else if (enc === "rate") {
+      const zmax = percentile(pick(rate, city), 97);
+      z.set(rate);
+      const unit = lay === "gap" ? "complaints per violation" : "per 100k residents per year";
+      res = { zmin: 0, zmax, diverging: false, colorbarTitle: `${what} ${unit}`, tickvals: [0, zmax], ticktext: ["0", `${fmt(zmax)}+`],
+        headline: `${title}: normalised rate (${unit})`, note: "" };
+    } else {
+      let c = percentile(pick(pg.surprise, city).map(Math.abs), 95);
+      c = Math.max(Math.round(c * 10) / 10, 0.5);
+      for (let i = 0; i < T; i++) z[i] = Math.max(-c, Math.min(c, pg.surprise[i]));
+      const burden = lay === "burden";
+      res = { zmin: -c, zmax: c, diverging: true, colorbarTitle: "Bayesian surprise (bits, signed)", tickvals: [-c, 0, c],
+        ticktext: [burden ? "fewer" : "under-reported", "as expected", burden ? "more" : "over-reported"],
+        headline: { propensity: `${title}: surprise vs population-expected requests`,
+          burden: "Heat / hot water: verified need (HPD violations) vs population", gap: "Heat / hot water: complaints vs verified need" }[lay],
+        note: `Scale clipped at ±${c} bits. Faded tracts have few expected events, so the colour is noisy.` };
+    }
+  }
+  return { z, cert, detail, ...res };
+}
+
+function selectionMask(sel, scope) {
+  if (!sel || !sel.size) return scope;
+  return Uint8Array.from(scope, (s, i) => (s && sel.has(i) ? 1 : 0));
+}
+
+function monthlyRates(mask) {
+  const P = sum(S.pop, mask), T = S.T, out = {};
+  S.types.forEach((c, k) => {
+    const v = new Float64Array(72);
+    for (let i = 0; i < T; i++) {
+      if (!mask[i]) continue;
+      const base = (k * T + i) * 72;
+      for (let m = 0; m < 72; m++) v[m] += S.monthly[base + m];
+    }
+    out[c] = P ? v.map((x) => x / P * 1e5) : v;
+  });
+  return out;
+}
+
+async function dailyCounts(ctype, mask) {
+  const daily = await getDaily(S.types.indexOf(ctype)), nd = S.meta.n_days, out = new Float64Array(nd);
+  for (let i = 0; i < S.T; i++) {
+    if (!mask[i]) continue;
+    const off = i * nd;
+    for (let d = 0; d < nd; d++) out[d] += daily[off + d];
+  }
+  return out;
+}
+
+function ecdfHists(agg, selMask, scope) {
+  const B = S.B, out = { 0: new Float64Array(B), 1: new Float64Array(B), 2: new Float64Array(B), sel: new Float64Array(B) };
+  for (let i = 0; i < S.T; i++) {
+    const t = S.tier[i], inScope = scope[i] && t >= 0, inSel = selMask[i];
+    if (!inScope && !inSel) continue;
+    for (let b = 0; b < B; b++) {
+      const v = agg.th[i * B + b];
+      if (!v) continue;
+      if (inScope) out[t][b] += v;
+      if (inSel) out.sel[b] += v;
+    }
+  }
+  return out;
+}
+
+// ---- figures (src/figures.py) ------------------------------------------------------------------------------------
+// Plotly renders hover text as its own restricted HTML subset; escape data values so names render literally.
+const escPlotly = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function hoverText(i, detail, cert) {
+  const t = S.tracts, inc = t.income[i] == null ? "n/a" : `$${fmt(t.income[i])}`;
+  return `<b>${escPlotly(t.nta[i])}</b> (${escPlotly(t.boro[i])})<br>Population ${fmt(t.pop[i])} · median income ${inc}<br>${detail}<br>` +
+    ["low certainty", "medium certainty", "high certainty"][cert];
+}
+
+function mapFigure(res, scope, selSet, uirev, selRev) {
+  const ids = [], geoid = S.tracts.geoid;
+  for (let i = 0; i < S.T; i++) if (scope[i]) ids.push(i);
+  const g = (xs) => xs.map((i) => geoid[i]);
+  const data = [{ type: "choropleth", geojson: S.geo, locations: g(ids), z: ids.map(() => 0), showscale: false,
+    colorscale: [[0, "#E6E6E6"], [1, "#E6E6E6"]], marker: { line: { color: "white", width: 0.3 } }, hoverinfo: "skip", name: "base" }];
+  const scale = res.diverging ? DIVERGING : SEQUENTIAL;
+  let first = true;
+  for (const cert of [0, 1, 2]) {
+    for (const inSel of selSet ? [true, false] : [null]) {
+      const sub = ids.filter((i) => res.cert[i] === cert && Number.isFinite(res.z[i]) && (inSel === null || selSet.has(i) === inSel));
+      if (!sub.length) continue;
+      const op = OPACITY[cert] * (inSel === false ? 0.28 : 1);
+      data.push({ type: "choropleth", geojson: S.geo, locations: g(sub), z: sub.map((i) => res.z[i]), zmin: res.zmin, zmax: res.zmax,
+        colorscale: scale, marker: { opacity: op, line: { color: "white", width: 0.3 } },
+        selected: { marker: { opacity: op } }, unselected: { marker: { opacity: op } },
+        text: sub.map((i) => hoverText(i, res.detail[i], cert)), hovertemplate: "%{text}<extra></extra>",
+        showscale: first && !!res.colorbarTitle, name: `certainty ${cert}`,
+        colorbar: { title: { text: res.colorbarTitle, font: { size: 11 }, side: "top" }, tickvals: res.tickvals, ticktext: res.ticktext,
+          orientation: "h", thickness: 12, len: 0.4, x: 0.08, y: 1.0, xanchor: "left", yanchor: "top", tickfont: { size: 11 }, outlinewidth: 0 } });
+      first = false;
+    }
+  }
+  if (selSet) {
+    const sel = ids.filter((i) => selSet.has(i));
+    data.push({ type: "choropleth", geojson: S.geo, locations: g(sel), z: sel.map(() => 1), showscale: false,
+      colorscale: [[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], marker: { line: { color: SELECTION, width: 1.6 } }, hoverinfo: "skip", name: "selection" });
+  }
+  // invisible centroid points carry box / lasso selection
+  data.push({ type: "scattergeo", lon: ids.map((i) => S.tracts.lon[i]), lat: ids.map((i) => S.tracts.lat[i]), customdata: ids, mode: "markers",
+    name: "select", marker: { size: 9, color: "rgba(0,0,0,0)" }, hoverinfo: "skip", showlegend: false,
+    selected: { marker: { opacity: 0 } }, unselected: { marker: { opacity: 0 } } });
+  const lon = ids.map((i) => S.tracts.lon[i]), lat = ids.map((i) => S.tracts.lat[i]), pad = 0.01;
+  const annotations = res.colorbarTitle ? [] : [{ text: `<b>Not available for this complaint type</b><br>${res.note}`, xref: "paper", yref: "paper",
+    x: 0.5, y: 0.5, showarrow: false, align: "center", bgcolor: "rgba(255,255,255,0.92)", bordercolor: "#8C8C8C", borderwidth: 1, borderpad: 8,
+    font: { size: 13, color: INK } }];
+  const layout = { margin: { l: 0, r: 0, t: 0, b: 0 }, font: FONT, paper_bgcolor: "white", showlegend: false, dragmode: "select",
+    clickmode: "event", uirevision: uirev, selectionrevision: selRev, selections: [], hoverlabel: { font: { size: 12 }, align: "left" }, annotations,
+    geo: { visible: false, projection: { type: "mercator" }, bgcolor: "rgba(0,0,0,0)",
+      lonaxis: { range: [Math.min(...lon) - pad, Math.max(...lon) + pad] }, lataxis: { range: [Math.min(...lat) - pad, Math.max(...lat) + pad] } } };
+  return { data, layout };
+}
+
+function calendarFigure(daily, y0, y1) {
+  const years = []; for (let y = y0; y <= y1; y++) years.push(y);
+  const pos = Array.from(daily).filter((v) => v > 0);
+  const zmax = Math.max(pos.length ? percentile(pos, 97) : 1, 1);
+  const n = years.length, gap = n > 3 ? 0.035 : 0.06, h = (1 - gap * (n - 1)) / n;
+  const data = [], layout = { margin: { l: 78, r: 10, t: 4, b: 22 }, font: FONT, paper_bgcolor: "white", plot_bgcolor: "white",
+    height: Math.max(260, 62 * n + 40), annotations: [] };
+  const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  years.forEach((y, r) => {
+    const z = Array.from({ length: 7 }, () => new Array(54).fill(null)), txt = Array.from({ length: 7 }, () => new Array(54).fill(""));
+    const jan1 = Date.UTC(y, 0, 1), jan1wd = (new Date(jan1).getUTCDay() + 6) % 7, start = S.yearStart[y];
+    const len = S.yearStart[y + 1] - start;
+    for (let d = 0; d < len; d++) {
+      const dt = new Date(Date.UTC(y, 0, 1 + d)), wd = (dt.getUTCDay() + 6) % 7, wk = Math.floor((d + jan1wd) / 7), v = daily[start + d];
+      z[wd][wk] = v;
+      txt[wd][wk] = `${DOW[wd]} ${String(dt.getUTCDate()).padStart(2, "0")} ${MON[dt.getUTCMonth()]} ${y}: ${fmt(v)} requests`;
+    }
+    const sfx = r === 0 ? "" : String(r + 1), top = 1 - r * (h + gap);
+    data.push({ type: "heatmap", z, text: txt, hovertemplate: "%{text}<extra></extra>", zmin: 0, zmax, colorscale: SEQUENTIAL, xgap: 1, ygap: 1,
+      xaxis: `x${sfx}`, yaxis: `y${sfx}`, showscale: r === 0,
+      colorbar: { title: { text: "Requests<br>per day", font: { size: 11 } }, thickness: 10, len: 0.9, tickfont: { size: 10 }, outlinewidth: 0 } });
+    const last = r === n - 1;
+    const monthStarts = Array.from({ length: 12 }, (_, m) => Math.floor(((Date.UTC(y, m, 1) - jan1) / 864e5 + jan1wd) / 7));
+    layout[`xaxis${sfx}`] = { domain: [0, 1], anchor: `y${sfx}`, tickvals: last ? monthStarts : [], ticktext: last ? [..."JFMAMJJASOND"] : [],
+      showgrid: false, zeroline: false, tickfont: { size: 10 }, fixedrange: true };
+    layout[`yaxis${sfx}`] = { domain: [Math.max(0, top - h), top], anchor: `x${sfx}`, autorange: "reversed", tickvals: [0, 2, 4],
+      ticktext: ["Mon", "Wed", "Fri"], showgrid: false, zeroline: false, tickfont: { size: 9 }, fixedrange: true };
+    layout.annotations.push({ xref: "paper", yref: `y${sfx} domain`, x: -0.075, y: 0.5, text: `<b>${y}</b>`, showarrow: false, xanchor: "right", font: { size: 11 } });
+  });
+  return { data, layout };
+}
+
+function smallMultiples(selRates, cityRates, y0, y1, active, differs) {
+  const m0 = (y0 - 2019) * 12, m1 = (y1 - 2019 + 1) * 12;
+  const months = []; for (let m = m0; m < m1; m++) months.push(`${2019 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}-01`);
+  let ymax = 0;
+  for (const c of S.types) for (let m = m0; m < m1; m++) ymax = Math.max(ymax, cityRates[c][m], differs ? selRates[c][m] : 0);
+  ymax *= 1.08;
+  const hs = 0.03, vs = 0.14, w = (1 - 2 * hs) / 3, h = (1 - vs) / 2;
+  const data = [], layout = { margin: { l: 40, r: 10, t: 26, b: 24 }, font: FONT, paper_bgcolor: "white", plot_bgcolor: "white", height: 330,
+    legend: { orientation: "h", y: 1.18, x: 0, font: { size: 11 } }, annotations: [] };
+  S.types.forEach((c, i) => {
+    const r = Math.floor(i / 3), col = i % 3, sfx = i === 0 ? "" : String(i + 1);
+    const x0 = col * (w + hs), yTop = 1 - r * (h + vs);
+    const slice = (a) => Array.from(a.slice(m0, m1));
+    data.push({ type: "scatter", x: months, y: slice(cityRates[c]), mode: "lines", name: "City overall", showlegend: i === 0, legendgroup: "city",
+      line: { color: CITY_GREY, width: 1.6, dash: differs ? "dot" : "solid" }, xaxis: `x${sfx}`, yaxis: `y${sfx}`,
+      hovertemplate: "%{x|%b %Y}: %{y:.0f} per 100k<extra>City</extra>" });
+    if (differs) data.push({ type: "scatter", x: months, y: slice(selRates[c]), mode: "lines", name: "Selected tracts", showlegend: i === 0,
+      legendgroup: "sel", line: { color: SELECTION, width: 2.2 }, xaxis: `x${sfx}`, yaxis: `y${sfx}`,
+      hovertemplate: "%{x|%b %Y}: %{y:.0f} per 100k<extra>Selected</extra>" });
+    layout[`xaxis${sfx}`] = { domain: [x0, x0 + w], anchor: `y${sfx}`, showgrid: false, tickfont: { size: 10 }, tickformat: "%Y",
+      showticklabels: r === 1, ...(i ? { matches: "x" } : {}) };
+    layout[`yaxis${sfx}`] = { domain: [yTop - h, yTop], anchor: `x${sfx}`, range: [0, ymax], showgrid: true, gridcolor: "#EAEAEA",
+      tickfont: { size: 10 }, zeroline: false, showticklabels: col === 0, ...(i ? { matches: "y" } : {}) };
+    layout.annotations.push({ text: c === active ? `<b>${S.short[c]}</b>` : S.short[c], xref: "paper", yref: "paper", x: x0, y: yTop,
+      xanchor: "left", yanchor: "bottom", showarrow: false, font: { size: 12 } });
+  });
+  return { data, layout };
+}
+
+function ecdfFigure(hists, hasSel) {
+  const B = S.B, xs = S.edges.slice(1, B + 1);
+  const curve = (h) => { const t = sum(h); let c = 0; return Array.from(h, (v) => (c += v) / t); };
+  const data = [];
+  [0, 1, 2].forEach((k) => {
+    if (sum(hists[k]) < 5) return;
+    const sp = TIER[k];
+    data.push({ type: "scatter", x: xs, y: curve(hists[k]), mode: "lines", name: sp.label, line: { color: sp.color, width: 2.4, dash: sp.dash },
+      hovertemplate: `%{y:.0%} closed within %{x:.2f} days<extra>${sp.label}</extra>` });
+  });
+  if (hasSel && sum(hists.sel) >= 5) data.push({ type: "scatter", x: xs, y: curve(hists.sel), mode: "lines", name: "Selected tracts",
+    line: { color: SELECTION, width: 3.2 }, hovertemplate: "%{y:.0%} closed within %{x:.2f} days<extra>Selected tracts</extra>" });
+  const shapes = [], annotations = [];
+  for (const [q, lab] of [[0.5, "median"], [0.9, "90th percentile"]]) {
+    shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: q, y1: q, line: { color: "#BDBDBD", width: 1, dash: "dot" } });
+    annotations.push({ xref: "paper", x: 1, y: q, text: lab, showarrow: false, xanchor: "right", yanchor: "top", font: { size: 10, color: MUTED } });
+  }
+  const layout = { margin: { l: 60, r: 12, t: 6, b: 44 }, font: FONT, paper_bgcolor: "white", plot_bgcolor: "white", height: 330, shapes, annotations,
+    xaxis: { type: "log", title: { text: "Days to close (log scale)" }, tickvals: [1 / 24, 0.25, 1, 3, 7, 30, 90, 365],
+      ticktext: ["1 h", "6 h", "1 d", "3 d", "1 wk", "30 d", "90 d", "1 yr"], showgrid: true, gridcolor: "#EFEFEF",
+      range: [Math.log10(1 / 144), Math.log10(365)] },
+    yaxis: { title: { text: "Share of requests closed" }, tickformat: ".0%", range: [0, 1.02], showgrid: true, gridcolor: "#EFEFEF" },
+    legend: { orientation: "v", x: 0.99, y: 0.03, xanchor: "right", yanchor: "bottom", bgcolor: "rgba(255,255,255,0.9)", bordercolor: "#D0D0D0",
+      borderwidth: 1, font: { size: 11 } } };
+  return { data, layout };
+}
+
+// ---- insights (src/insights.py) ----------------------------------------------------------------------------------
+const fmtDays = (d) => (!Number.isFinite(d) ? "n/a" : d < 1 ? `${(d * 24).toFixed(1)} h` : `${d.toFixed(1)} days`);
+
+function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res, hists) {
+  const short = S.short[ctype].toLowerCase(), years = y1 - y0 + 1, span = y0 === y1 ? `${y0}` : `${y0}–${y1}`;
+  const where = boro ? S.meta.boroughs[boro] : "New York City";
+  const nTr = sum(selMask), pop = sum(S.pop, selMask), n = sum(agg.n, selMask);
+  const cityRate = sum(agg.n, S.mapped) / sum(S.pop, S.mapped) / years * 1e5;
+  const rate = pop ? n / pop / years * 1e5 : NaN;
+  const lines = [];
+  const scope = hasSel ? (nTr === 1 ? "The selected tract" : `The ${nTr} selected tracts`) : `All ${nTr} mapped tracts in ${where}`;
+  lines.push(`${scope} (${fmt(pop)} residents) filed ${fmt(n)} ${short} requests in ${span}: ${fmt(rate)} per 100k residents per year, ` +
+    `${fx(rate / cityRate, 2)}× the citywide rate (${fmt(cityRate)}).`);
+  const q = (h, p) => histQuantile(h, S.edges, p);
+  if (sum(hists[0]) >= 30 && sum(hists[2]) >= 30) {
+    const mLo = q(hists[0], 0.5), mHi = q(hists[2], 0.5), pLo = q(hists[0], 0.9), pHi = q(hists[2], 0.9);
+    lines.push(`Median time to close: ${fmtDays(mLo)} in the lowest-income third of tracts vs ${fmtDays(mHi)} in the highest ` +
+      `(${fmtDays(Math.abs(mLo - mHi))} ${mLo > mHi ? "longer" : "shorter"} for lower income). 90th percentile: ${fmtDays(pLo)} vs ${fmtDays(pHi)} ` +
+      `(gap ${fmtDays(Math.abs(pLo - pHi))}, ${pLo > pHi ? "longer" : "shorter"} for lower income).`);
+  } else {
+    lines.push("Too few closed requests in the lowest- or highest-income tiers to compare response times.");
+  }
+  if (hasSel && sum(hists.sel) >= 30) {
+    lines.push(`Selected tracts: median ${fmtDays(q(hists.sel, 0.5))}, 90th percentile ${fmtDays(q(hists.sel, 0.9))} (n = ${fmt(sum(hists.sel))} closed requests).`);
+  }
+  const byYear = S.meta.quality[ctype]?.requests_and_geocoded_by_year ?? {};
+  let tot = 0, geo = 0;
+  for (let y = y0; y <= y1; y++) { tot += (byYear[y] ?? [0, 0])[0]; geo += (byYear[y] ?? [0, 0])[1]; }
+  if (tot && geo / tot < 0.93) {
+    const a = byYear[y0] ?? [0, 0], b = byYear[y1] ?? [0, 0], pct = (v) => `${Math.round(v * 100)}%`;
+    lines.push(`Data caveat: ${pct(1 - geo / tot)} of ${short} requests in ${span} have no coordinates and cannot be mapped ` +
+      `(${pct(1 - a[1] / Math.max(a[0], 1))} missing in ${y0}, ${pct(1 - b[1] / Math.max(b[0], 1))} in ${y1}), so counts and trends are understated.`);
+  }
+  if (res.note) lines.push("Map note: " + res.note);
+  return lines;
+}
+
+// ---- data table --------------------------------------------------------------------------------------------------
+const COLS = [["nta", "Neighbourhood"], ["boro", "Borough"], ["geoid", "Tract"], ["pop", "Population"], ["income", "Median income ($)"],
+  ["detail", "Value"], ["certainty", "Certainty"]];
+const tbl = { rows: [], page: 0, size: 12, sort: null, dir: 1 };
+
+function setTable(res, selMask) {
+  const t = S.tracts, rows = [];
+  for (let i = 0; i < S.T; i++) {
+    if (!selMask[i]) continue;
+    rows.push({ nta: t.nta[i], boro: t.boro[i], geoid: t.geoid[i], pop: t.pop[i], income: t.income[i], detail: res.detail[i],
+      certainty: ["low", "medium", "high"][res.cert[i]], _z: Math.abs(res.z[i]) });
+  }
+  rows.sort((a, b) => (Number.isFinite(b._z) ? b._z : -1) - (Number.isFinite(a._z) ? a._z : -1));
+  Object.assign(tbl, { rows, page: 0, sort: null, dir: 1 });
+  renderTable();
+}
+
+function renderTable() {
+  const head = el("tr", {}, ...COLS.map(([k, n]) => el("th", { scope: "col", tabindex: "0", "data-k": k, text: n,
+    "aria-sort": tbl.sort === k ? (tbl.dir > 0 ? "ascending" : "descending") : null })));
+  document.querySelector("#table thead").replaceChildren(head);
+  const pages = Math.max(1, Math.ceil(tbl.rows.length / tbl.size));
+  tbl.page = Math.max(0, Math.min(tbl.page, pages - 1));
+  const cell = (r, k) => (k === "pop" || k === "income" ? (r[k] == null ? "" : fmt(r[k])) : String(r[k] ?? ""));
+  document.querySelector("#table tbody").replaceChildren(...tbl.rows.slice(tbl.page * tbl.size, (tbl.page + 1) * tbl.size)
+    .map((r) => el("tr", {}, ...COLS.map(([k]) => el("td", { text: cell(r, k) })))));
+  $("page").textContent = `page ${tbl.page + 1} of ${pages}`;
+  $("tbl-count").textContent = `${tbl.rows.length.toLocaleString()} tracts`;
+  $("prev").disabled = tbl.page === 0;
+  $("next").disabled = tbl.page >= pages - 1;
+}
+
+function sortTable(k) {
+  tbl.dir = tbl.sort === k ? -tbl.dir : 1;
+  tbl.sort = k;
+  tbl.rows.sort((a, b) => {
+    const x = a[k], y = b[k];
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * tbl.dir;
+  });
+  tbl.page = 0;
+  renderTable();
+}
+
+function exportCsv() {
+  const q = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const csv = [COLS.map(([k]) => k).join(","), ...tbl.rows.map((r) => COLS.map(([k]) => q(r[k])).join(","))].join("\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "311_equity_lens_table.csv" });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---- controller --------------------------------------------------------------------------------------------------
+const state = { type: "Street Condition", y0: 2019, y1: 2024, boro: "", layer: "propensity", enc: "surprise", sel: null, clears: 0, selRev: 0 };
+let renderToken = 0;
+
+function buildControls() {
+  $("f-type").replaceChildren(...S.meta.types.map((t) => el("option", { value: t.key, text: `${t.short} (${t.agency})` })));
+  $("f-type").value = state.type;
+  for (const id of ["f-y0", "f-y1"]) $(id).replaceChildren(...S.years.map((y) => el("option", { value: y, text: y })));
+  $("f-y0").value = state.y0; $("f-y1").value = state.y1;
+  $("f-boro").replaceChildren(el("option", { value: "", text: "All boroughs" }),
+    ...Object.entries(S.meta.boroughs).map(([c, n]) => el("option", { value: c, text: n })));
+  const radios = (id, name, opts, val) => $(id).replaceChildren(...opts.map(([v, l]) =>
+    el("label", {}, el("input", { type: "radio", name, value: v, checked: v === val }), l)));
+  radios("f-layer", "layer", LAYERS, state.layer);
+  radios("f-enc", "enc", ENCODINGS, state.enc);
+
+  $("f-type").onchange = (e) => { state.type = e.target.value; render(); };
+  $("f-y0").onchange = (e) => { state.y0 = +e.target.value; if (state.y1 < state.y0) { state.y1 = state.y0; $("f-y1").value = state.y1; } render(); };
+  $("f-y1").onchange = (e) => { state.y1 = +e.target.value; if (state.y0 > state.y1) { state.y0 = state.y1; $("f-y0").value = state.y0; } render(); };
+  $("f-boro").onchange = (e) => { state.boro = e.target.value; setSel(null, false); render(); };
+  $("f-layer").onchange = (e) => { state.layer = e.target.value; render(); };
+  $("f-enc").onchange = (e) => { state.enc = e.target.value; render(); };
+  $("clear").onclick = () => { state.clears++; setSel(null); };
+  $("csv").onclick = exportCsv;
+  $("prev").onclick = () => { tbl.page--; renderTable(); };
+  $("next").onclick = () => { tbl.page++; renderTable(); };
+  const thead = document.querySelector("#table thead");
+  thead.onclick = (e) => e.target.dataset.k && sortTable(e.target.dataset.k);
+  thead.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset.k) { e.preventDefault(); sortTable(e.target.dataset.k); } };
+}
+
+function setSel(set, rerender = true) {
+  state.sel = set && set.size ? set : null;
+  state.selRev++;
+  if (rerender) render();
+}
+
+const idxOfPoint = (p) => (p.customdata != null ? +p.customdata : p.location != null ? S.idxOfGeoid.get(p.location) : undefined);
+
+function wireMapEvents() {
+  const gd = $("map");
+  gd.on("plotly_selected", (ev) => {
+    if (!ev || !(ev.range || ev.lassoPoints)) return;
+    const s = new Set();
+    for (const p of ev.points) { const i = idxOfPoint(p); if (i != null) s.add(i); }
+    setSel(s);
+  });
+  gd.on("plotly_click", (ev) => {
+    const p = ev?.points?.[0], i = p && idxOfPoint(p);
+    if (i == null) return;
+    const shift = ev.event?.shiftKey;
+    const s = shift && state.sel ? new Set(state.sel) : new Set();
+    if (shift && s.has(i)) s.delete(i); else s.add(i);
+    setSel(s);
+  });
+  gd.on("plotly_deselect", () => { if (state.sel) setSel(null); });
+}
+
+async function render() {
+  const token = ++renderToken;
+  const { type: ctype, y0, y1, boro, layer: lay, enc } = state;
+  const [res, agg] = await Promise.all([layer(ctype, y0, y1, lay, enc, boro), tractAgg(ctype, y0, y1), getDaily(S.types.indexOf(ctype))]);
+  if (token !== renderToken) return;           // a newer render started while data was loading
+  const scope = scopeMask(boro);
+  const selMask = selectionMask(state.sel, scope);
+  const hasSel = !!state.sel && sum(selMask) > 0;
+  const selSet = hasSel ? new Set(state.sel) : null;
+  const short = S.short[ctype];
+
+  const m = mapFigure(res, scope, selSet, `${boro}-${state.clears}`, state.selRev);
+  const daily = await dailyCounts(ctype, selMask);
+  const cal = calendarFigure(daily, y0, y1);
+  const sm = smallMultiples(monthlyRates(selMask), monthlyRates(S.mapped), y0, y1, ctype, hasSel || !!boro);
+  const hists = ecdfHists(agg, selMask, scope);
+  const ec = ecdfFigure(hists, hasSel);
+  if (token !== renderToken) return;
+
+  await Promise.all([
+    Plotly.react("map", m.data, m.layout, { ...PLOT_CFG, scrollZoom: true, modeBarButtonsToRemove: ["pan2d", "toImage"] }),
+    Plotly.react("cal", cal.data, cal.layout, { ...PLOT_CFG, displayModeBar: false }),
+    Plotly.react("sm", sm.data, sm.layout, { ...PLOT_CFG, displayModeBar: false }),
+    Plotly.react("ecdf", ec.data, ec.layout, { ...PLOT_CFG, displayModeBar: false }),
+  ]);
+  $("map-title").textContent = res.headline;
+  let peak = 0; for (let d = 1; d < daily.length; d++) if (daily[d] > daily[peak]) peak = d;
+  const peakDate = new Date(Date.UTC(2019, 0, 1 + peak)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+  $("cal-title").textContent = `${short}: daily requests` + (daily[peak] > 0 ? `, busiest day ${peakDate} (${fmt(daily[peak])})` : "");
+  $("ecdf-title").textContent = `${short}: how fast requests close, by tract income`;
+  $("insight").replaceChildren(...insights(ctype, y0, y1, boro, agg, selMask, hasSel, res, hists).map((t) => el("li", { text: t })));
+  $("chips").replaceChildren(el("span", { class: "chip", text: hasSel ? `${sum(selMask)} ${sum(selMask) === 1 ? "tract" : "tracts"} selected` : "none (whole view)" }));
+  setTable(res, selMask);
+}
+
+(async () => {
+  try {
+    await init();
+    buildControls();
+    await render();
+    wireMapEvents();
+    $("loading").hidden = true;
+  } catch (err) {
+    console.error(err);
+    $("loading").classList.add("error");
+    $("loading").textContent = `Could not load the dashboard data: ${err.message}`;
+  }
+})();

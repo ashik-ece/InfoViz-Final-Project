@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>311 Equity Lens</title>
+<meta name="description" content="NYC 311 service requests 2019-2024: reporting propensity, verified need and response-time disparities by census tract.">
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/plotly.min.js"></script>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>311 Equity Lens: who reports, who needs, who waits</h1>
+    <p>NYC 311 requests 2019–2024 joined to census-tract demographics. Choose a complaint type and a layer, then drag a box
+      or lasso on the map (or click tracts) to see the same neighbourhoods in the calendar, the six complaint types and the
+      response-time curves. Colour is never the only cue: every claim is also stated in words and in the data table.</p>
+  </header>
+
+  <section class="filters" aria-label="Filters">
+    <div><label for="f-type">Complaint type</label><select id="f-type"></select></div>
+    <div class="years"><span class="ctl-label" id="years-label">Years</span>
+      <div role="group" aria-labelledby="years-label">
+        <label class="inline" for="f-y0">from</label><select id="f-y0"></select>
+        <label class="inline" for="f-y1">to</label><select id="f-y1"></select>
+      </div>
+    </div>
+    <div><label for="f-boro">Borough</label><select id="f-boro"></select></div>
+    <div class="row2">
+      <fieldset><legend class="ctl-label">Layer</legend><div class="radio" id="f-layer"></div></fieldset>
+      <fieldset><legend class="ctl-label">Map encoding (propensity and burden)</legend><div class="radio" id="f-enc"></div></fieldset>
+      <div><span class="ctl-label">Selection</span><span id="chips"></span>
+        <button id="clear" class="btn" type="button">Clear selection</button></div>
+    </div>
+  </section>
+
+  <div id="loading" class="loading" role="status">Loading data (about 3 MB)…</div>
+
+  <main class="grid">
+    <section class="panel map-panel">
+      <h2><span class="tag">A</span><span id="map-title"></span></h2>
+      <p class="sub">Faded tracts have few expected events (noisy). Grey = no data. Drag a box (or pick lasso in the plot toolbar), click a tract, shift-click to add; double-click clears.</p>
+      <div id="map" class="plot" style="height:640px"></div>
+    </section>
+    <section class="panel">
+      <h2><span class="tag">B</span><span id="cal-title"></span></h2>
+      <p class="sub">Each cell is one day; darker = more requests. Weeks run left to right, weekdays top to bottom.</p>
+      <div id="cal" class="plot"></div>
+    </section>
+    <section class="panel">
+      <h2><span class="tag">C</span>Same selection, all six complaint types</h2>
+      <p class="sub">Requests per 100k residents per month, identical axes in every panel.</p>
+      <div id="sm" class="plot"></div>
+    </section>
+  </main>
+
+  <div class="bottom">
+    <section class="panel">
+      <h2><span class="tag">D</span><span id="ecdf-title"></span></h2>
+      <p class="sub">Curves further left = faster. Income thirds are computed across mapped tracts in the borough filter.</p>
+      <div id="ecdf" class="plot"></div>
+    </section>
+    <section class="panel insight" aria-live="polite">
+      <h2>Insight panel (auto-generated)</h2>
+      <ul id="insight"></ul>
+      <p class="foot">Descriptive, not causal: income is correlated with building age, tenure, language and policing patterns.</p>
+    </section>
+  </div>
+
+  <details class="tbl">
+    <summary>Data table (same numbers as the map; export as CSV)</summary>
+    <div class="tbl-tools"><button id="csv" class="btn" type="button">Export CSV</button><span id="tbl-count"></span>
+      <span class="pager"><button id="prev" class="btn" type="button" aria-label="Previous page">‹</button>
+      <span id="page"></span><button id="next" class="btn" type="button" aria-label="Next page">›</button></span></div>
+    <div class="tbl-wrap"><table id="table"><thead></thead><tbody></tbody></table></div>
+  </details>
+
+  <details class="how">
+    <summary>How to read this dashboard</summary>
+    <ul>
+      <li>Raw count maps mostly show where people live (the choropleth trap). Rate per 100k divides by population;
+        Bayesian surprise also shrinks small-tract noise and shows how far each tract departs from what its population predicts.</li>
+      <li>Purple = fewer than expected (under-reported or faster), light grey = as expected, orange = more than expected (over-reported or slower).</li>
+      <li>Burden uses HPD heat / hot-water violations: a violation exists only after an inspector verified the problem, so it measures need without relying on a resident calling 311.
+        The need-gap layer compares complaints with that verified need.</li>
+      <li>Response time is closed minus created date, closures within one year only. Agencies close requests differently (police arrival, work order, auto-close), so compare tracts within one complaint type.</li>
+      <li>This is the static web version: it runs entirely in your browser from pre-aggregated data. Counts and rates are exact;
+        response-time medians, percentiles and curves are interpolated from log-spaced bins (each about 19% wide), so they can differ slightly from the Python app.</li>
+    </ul>
+  </details>
+
+  <footer>Data: NYC Open Data 311 Service Requests and HPD Housing Maintenance Code Violations; ACS 5-year estimates (Census Bureau).
+    Method: empirical-Bayes Poisson-Gamma surprise after Correll &amp; Heer (2017).
+    <a href="https://github.com/ashik-ece/InfoViz-Final-Project">Source code</a>.</footer>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
