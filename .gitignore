@@ -17,3 +17,6 @@ Course Lecture Slides/
 # Raw downloads (re-created by python -m src.fetch_*; about 800 MB). data/processed/ IS committed so the app runs without them.
 data/raw/
 .pytest_cache/
+
+# course guidelines and compiled abstract PDFs stay local (LaTeX sources in abstract/ are tracked)
+*.pdf
