@@ -31,7 +31,7 @@ On "per resident" questions about 311 requests, how do the three map encodings o
 4. Laptop or desktop only. About 15 minutes.
 5. At the end the participant downloads `pNN.csv` and sends it to you. Put the files in `study/results/`
    (git ignores that folder; raw responses are not published).
-6. Run `python -m study.analyze` (or `make study-results`). It writes `summary.md` and `study_results.png` there.
+6. Run `python -m study.analyze` (or `make study-results`). It writes `summary.md` and `study_results.png` there. Add `--tex FILE` to also get the tables and figure as a LaTeX fragment.
 
 ## Invitation message
 > I'm testing maps for a course project and would value 15 minutes of your time on a laptop. It is anonymous and you can

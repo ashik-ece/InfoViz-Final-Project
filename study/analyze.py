@@ -99,9 +99,7 @@ def summarize(data: pd.DataFrame, key: dict) -> str:
     for item, g in dash.groupby("item"):
         lines.append(f"| {item} | {int(g.correct.sum())} of {len(g)} | {g.seconds.median():.0f} |")
 
-    sus = {p: sus_score({int(i[3:]): int(a) for i, a in zip(g["item"], g.answer)})
-           for p, g in data[data.section == "sus"].groupby("participant")}
-    values = pd.Series(sus, dtype=float)
+    values = _sus_by_participant(data)
     lines += ["", "## System Usability Scale", ""]
     if len(values):
         spread = f", SD {values.std():.1f}" if len(values) > 1 else ""
@@ -117,6 +115,48 @@ def summarize(data: pd.DataFrame, key: dict) -> str:
     if comments:
         lines += ["", "## Comments", ""] + [f"* {' '.join(c.split())}" for c in comments]
     return "\n".join(lines) + "\n"
+
+
+def _sus_by_participant(data: pd.DataFrame) -> pd.Series:
+    return pd.Series({p: sus_score({int(i[3:]): int(a) for i, a in zip(g["item"], g.answer)})
+                      for p, g in data[data.section == "sus"].groupby("participant")}, dtype=float)
+
+
+def latex(data: pd.DataFrame, key: dict, figure_name: str) -> str:
+    """The results as a LaTeX fragment (tables and figure only; the interpretation is written by hand)."""
+    trials = score(data, key)
+    pp = per_participant(trials)
+    maps, dash = trials[trials.section == "map"], trials[trials.section == "dashboard"]
+
+    def errors(enc, cue):
+        g = maps[(maps.encoding == enc) & (maps.cue == cue)]
+        return f"{int((~g.correct).sum())}/{len(g)}" if len(g) else "n/a"
+
+    rows = []
+    for enc in ENCODINGS:
+        g = pp[pp.encoding == enc]
+        rows.append(f"{LABELS[enc]} & {100 * g.error.mean():.0f}\\% & {errors(enc, 'agrees')} & {errors(enc, 'misleads')} "
+                    f"& {100 * g.cant_tell.mean():.0f}\\% & {g.seconds.mean():.1f} ({g.seconds.min():.1f}--{g.seconds.max():.1f}) \\\\")
+    sus = _sus_by_participant(data)
+    tasks = ", ".join(f"{item}: {int(g.correct.sum())} of {len(g)}" for item, g in dash.groupby("item"))
+    n = data.participant.nunique()
+    text = [r"\textbf{Results} ($n = %d$). Table~\ref{tab:study} and Figure~\ref{fig:study} summarise the map questions." % n,
+            f"Friedman test across encodings (exploratory): error rate, {friedman(pp, 'error')}; time, {friedman(pp, 'seconds')}.",
+            f"Dashboard tasks answered correctly: {tasks}."]
+    if len(sus):
+        spread = f", SD {sus.std():.1f}" if len(sus) > 1 else ""
+        text.append(f"System Usability Scale: mean {sus.mean():.1f}{spread}, range {sus.min():.1f}--{sus.max():.1f}.")
+    out = [*text, "",
+           r"\begin{table}[htbp]\centering\small",
+           r"\caption{Map questions by encoding. Errors are split by whether the raw count points the right way; time is the "
+           r"mean (range) over participants of each participant's median seconds per question.}\label{tab:study}",
+           r"\begin{tabular}{@{}lccccc@{}}\toprule",
+           r"Encoding & Error rate & Errors, counts agree & Errors, counts mislead & Can't tell & Time (s) \\ \midrule",
+           *rows, r"\bottomrule\end{tabular}\end{table}",
+           r"\begin{figure}[htbp]\centering",
+           r"\includegraphics[width=0.85\linewidth]{%s}" % figure_name,
+           r"\caption{Each participant's error rate and median time; the bar marks the mean.}\label{fig:study}\end{figure}"]
+    return "\n".join(out) + "\n"
 
 
 def figure(data: pd.DataFrame, key: dict, path: Path) -> None:
@@ -147,6 +187,7 @@ def figure(data: pd.DataFrame, key: dict, path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--results", type=Path, default=ROOT / "study" / "results")
+    parser.add_argument("--tex", type=Path, help="also write a LaTeX fragment (and its figure) for the report")
     args = parser.parse_args()
     key = json.loads((ROOT / "study" / "answer_key.json").read_text())
     data = load(args.results)
@@ -155,6 +196,10 @@ def main() -> None:
     figure(data, key, args.results / "study_results.png")
     print(report)
     print(f"written to {args.results}/summary.md and study_results.png")
+    if args.tex:
+        figure(data, key, args.tex.with_suffix(".png"))
+        args.tex.write_text(latex(data, key, args.tex.with_suffix(".png").name))
+        print(f"written to {args.tex}")
 
 
 if __name__ == "__main__":
