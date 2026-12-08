@@ -313,5 +313,275 @@
     "closed_requests": 111740
    }
   }
+ },
+ "by_race_and_ethnicity": {
+  "white_alone": {
+   "share_cuts_percent": [
+    12.3,
+    46.1
+   ],
+   "rank_correlation_with_income": 0.48,
+   "tracts_by_share_and_income_third": [
+    [
+     391,
+     226,
+     110
+    ],
+    [
+     246,
+     321,
+     163
+    ],
+    [
+     93,
+     183,
+     458
+    ]
+   ],
+   "types": {
+    "Residential noise": {
+     "per_100k_per_year": {
+      "lowest": 4506.3,
+      "middle": 4009.3,
+      "highest": 2051.8
+     },
+     "median_days": {
+      "lowest": 0.038,
+      "middle": 0.032,
+      "highest": 0.028
+     },
+     "rate_ratio_highest_to_lowest_share": 0.46,
+     "same_ratio_within_income_third": {
+      "lowest": 0.31,
+      "middle": 0.7,
+      "highest": 0.67
+     }
+    },
+    "Heat / hot water": {
+     "per_100k_per_year": {
+      "lowest": 3523.6,
+      "middle": 2997.5,
+      "highest": 1416.5
+     },
+     "median_days": {
+      "lowest": 1.796,
+      "middle": 1.859,
+      "highest": 1.889
+     },
+     "rate_ratio_highest_to_lowest_share": 0.4,
+     "same_ratio_within_income_third": {
+      "lowest": 0.33,
+      "middle": 0.95,
+      "highest": 1.26
+     }
+    },
+    "Illegal parking": {
+     "per_100k_per_year": {
+      "lowest": 3260.0,
+      "middle": 4369.4,
+      "highest": 4430.6
+     },
+     "median_days": {
+      "lowest": 0.053,
+      "middle": 0.046,
+      "highest": 0.042
+     },
+     "rate_ratio_highest_to_lowest_share": 1.36,
+     "same_ratio_within_income_third": {
+      "lowest": 1.26,
+      "middle": 1.29,
+      "highest": 1.18
+     }
+    },
+    "Street condition": {
+     "per_100k_per_year": {
+      "lowest": 509.4,
+      "middle": 641.5,
+      "highest": 851.2
+     },
+     "median_days": {
+      "lowest": 1.703,
+      "middle": 1.663,
+      "highest": 1.588
+     },
+     "rate_ratio_highest_to_lowest_share": 1.67,
+     "same_ratio_within_income_third": {
+      "lowest": 1.65,
+      "middle": 1.23,
+      "highest": 0.97
+     }
+    },
+    "Rodents": {
+     "per_100k_per_year": {
+      "lowest": 344.6,
+      "middle": 522.5,
+      "highest": 414.7
+     },
+     "median_days": {
+      "lowest": 0.001,
+      "middle": 0.001,
+      "highest": 0.001
+     },
+     "rate_ratio_highest_to_lowest_share": 1.2,
+     "same_ratio_within_income_third": {
+      "lowest": 0.61,
+      "middle": 1.22,
+      "highest": 2.12
+     }
+    },
+    "Water system": {
+     "per_100k_per_year": {
+      "lowest": 716.6,
+      "middle": 676.9,
+      "highest": 627.3
+     },
+     "median_days": {
+      "lowest": 0.238,
+      "middle": 0.185,
+      "highest": 0.244
+     },
+     "rate_ratio_highest_to_lowest_share": 0.88,
+     "same_ratio_within_income_third": {
+      "lowest": 0.63,
+      "middle": 0.93,
+      "highest": 0.87
+     }
+    }
+   }
+  },
+  "hispanic_or_latino": {
+   "share_cuts_percent": [
+    13.1,
+    30.5
+   ],
+   "rank_correlation_with_income": -0.46,
+   "tracts_by_share_and_income_third": [
+    [
+     132,
+     212,
+     388
+    ],
+    [
+     187,
+     275,
+     268
+    ],
+    [
+     411,
+     243,
+     75
+    ]
+   ],
+   "types": {
+    "Residential noise": {
+     "per_100k_per_year": {
+      "lowest": 2191.9,
+      "middle": 3054.3,
+      "highest": 5072.8
+     },
+     "median_days": {
+      "lowest": 0.029,
+      "middle": 0.032,
+      "highest": 0.037
+     },
+     "rate_ratio_highest_to_lowest_share": 2.31,
+     "same_ratio_within_income_third": {
+      "lowest": 2.43,
+      "middle": 1.48,
+      "highest": 2.11
+     }
+    },
+    "Heat / hot water": {
+     "per_100k_per_year": {
+      "lowest": 1590.1,
+      "middle": 2159.2,
+      "highest": 3977.2
+     },
+     "median_days": {
+      "lowest": 1.882,
+      "middle": 1.88,
+      "highest": 1.8
+     },
+     "rate_ratio_highest_to_lowest_share": 2.5,
+     "same_ratio_within_income_third": {
+      "lowest": 2.16,
+      "middle": 1.32,
+      "highest": 1.29
+     }
+    },
+    "Illegal parking": {
+     "per_100k_per_year": {
+      "lowest": 3586.1,
+      "middle": 4302.8,
+      "highest": 4186.5
+     },
+     "median_days": {
+      "lowest": 0.039,
+      "middle": 0.045,
+      "highest": 0.055
+     },
+     "rate_ratio_highest_to_lowest_share": 1.17,
+     "same_ratio_within_income_third": {
+      "lowest": 1.16,
+      "middle": 1.56,
+      "highest": 1.63
+     }
+    },
+    "Street condition": {
+     "per_100k_per_year": {
+      "lowest": 777.3,
+      "middle": 740.3,
+      "highest": 512.2
+     },
+     "median_days": {
+      "lowest": 1.679,
+      "middle": 1.684,
+      "highest": 1.443
+     },
+     "rate_ratio_highest_to_lowest_share": 0.66,
+     "same_ratio_within_income_third": {
+      "lowest": 0.8,
+      "middle": 0.96,
+      "highest": 0.95
+     }
+    },
+    "Rodents": {
+     "per_100k_per_year": {
+      "lowest": 374.8,
+      "middle": 433.1,
+      "highest": 472.0
+     },
+     "median_days": {
+      "lowest": 0.001,
+      "middle": 0.001,
+      "highest": 0.001
+     },
+     "rate_ratio_highest_to_lowest_share": 1.26,
+     "same_ratio_within_income_third": {
+      "lowest": 1.58,
+      "middle": 1.4,
+      "highest": 1.04
+     }
+    },
+    "Water system": {
+     "per_100k_per_year": {
+      "lowest": 612.3,
+      "middle": 603.9,
+      "highest": 790.2
+     },
+     "median_days": {
+      "lowest": 0.235,
+      "middle": 0.261,
+      "highest": 0.182
+     },
+     "rate_ratio_highest_to_lowest_share": 1.29,
+     "same_ratio_within_income_third": {
+      "lowest": 1.82,
+      "middle": 1.25,
+      "highest": 1.05
+     }
+    }
+   }
+  }
  }
 }
