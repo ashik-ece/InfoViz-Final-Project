@@ -69,6 +69,7 @@ study/                   user study: protocol, stimulus builder, answer key, ana
 tests/                   pytest: statistics, cleaning rules, data-layer invariants, study material
 check_accessibility.py   colour-vision / contrast report -> docs/accessibility.md
 docs/design.md           channel table, design decisions, data-cleaning log
+docs/related_work.md     literature and tool survey
 docs/screenshots/        screenshots of the dashboard states
 abstract/                Phase A abstract (LaTeX)
 ```
