@@ -18,6 +18,7 @@ python3.12 -m venv .venv && source .venv/bin/activate      # or: make setup (use
 pip install -r requirements.txt
 python app.py                                              # open http://127.0.0.1:8050
 ```
+If port 8050 is busy, run `PORT=8051 python app.py`.
 
 ## Static web version (GitHub Pages)
 `site/` is a browser-only port of the dashboard with the same views, layers, encodings, linked brushing, insight panel and
@@ -45,12 +46,13 @@ dashboard tasks and the System Usability Scale: `site/study/`. Design and proced
 ## Rebuild the data from scratch (about 40 min, ~800 MB raw)
 ```bash
 python -m src.fetch_tracts_acs     # 2020 tract boundaries (NYC Open Data) + ACS 5-year demographics (Census Reporter API)
-python -m src.fetch_hpd            # HPD heat / hot-water violations + MapPLUTO lot centroids (need proxy)
+python -m src.fetch_hpd            # HPD heat / hot-water violations + MapPLUTO lot centroids (to place violations)
 python -m src.fetch_311            # 311 requests, one CSV per type-month, resumable
 python -m src.fetch_streets        # street centerlines -> street length per tract
 python -m src.build_dataset        # clean, geocode to tracts, write data/processed/ and assets/tracts_simplified.geojson
 ```
-(`make data` runs all five.) No API keys are needed. `data/raw/` is git-ignored; `data/processed/` is committed.
+(`make data` runs all five and re-exports the web version. `make analysis` then recomputes the quoted findings and
+result figures.) No API keys are needed. `data/raw/` is git-ignored; `data/processed/` is committed.
 
 ## Project layout
 ```
@@ -78,6 +80,7 @@ abstract/                Phase A abstract (LaTeX)
 
 ## Tests and checks
 ```bash
+pip install -r requirements-dev.txt
 python -m pytest -q            # 40 tests (the JS checks need Node.js)
 python check_accessibility.py  # palette contrast, greyscale and CVD simulation
 ```

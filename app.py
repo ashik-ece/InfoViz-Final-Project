@@ -12,6 +12,8 @@ Everything except the map is driven by the filter bar and the tract selection ma
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pandas as pd
 from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html, no_update
@@ -158,4 +160,4 @@ def update(ctype, years, boro, layer, enc, selected, clears):
 
 
 if __name__ == "__main__":
-    app.run(debug=False, host="127.0.0.1", port=8050)
+    app.run(debug=False, host="127.0.0.1", port=int(os.environ.get("PORT", 8050)))
