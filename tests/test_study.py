@@ -76,6 +76,9 @@ def test_analysis_end_to_end(tmp_path):
     assert per.loc[("2", "surprise"), "seconds"] == 3
     report = analyze.summarize(data, KEY)
     assert "n = 2" in report and "Mean 75.0" in report and "| D1 | 2 of 2 | 5 |" in report
+    fragment = analyze.latex(data, KEY, "study_results.png")
+    assert "$n = 2$" in fragment and "D1: 2 of 2" in fragment and "mean 75.0" in fragment
+    assert "Raw count & 17\\%" in fragment and "{study_results.png}" in fragment
 
 
 def test_duplicate_participant_numbers_are_rejected(tmp_path):
