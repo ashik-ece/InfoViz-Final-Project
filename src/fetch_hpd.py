@@ -1,7 +1,8 @@
-"""Independent 'need' proxy for heat / hot-water complaints: HPD housing-maintenance violations.
+"""HPD housing-maintenance violations for heat / hot water, compared with the 311 complaints.
 
 Source: NYC Open Data "Housing Maintenance Code Violations" (wvxf-dwi5).  A violation exists only when an HPD
-inspector verified the condition, so it measures need without relying on a resident choosing to call 311.
+inspector verified the condition. Inspections usually start with a complaint, so this is not independent of
+311 reporting (measured in src/check_need_proxy.py).
 Violation order numbers kept (no heat / no hot water):
   666, 966, 664, 964  adequate supply of heat        670, 970  hot water at all fixtures
   577, 877            adequate supply of hot water

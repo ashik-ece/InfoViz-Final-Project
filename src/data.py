@@ -19,7 +19,7 @@ EPOCH = pd.Timestamp("2019-01-01")
 N_DAYS = (pd.Timestamp("2025-01-01") - EPOCH).days            # 2192 (2020 and 2024 are leap years)
 YEAR_START = {y: (pd.Timestamp(f"{y}-01-01") - EPOCH).days for y in YEARS + [YEARS[-1] + 1]}
 MONTH_OF_DAY = ((pd.date_range(EPOCH, periods=N_DAYS).year - 2019) * 12 + pd.date_range(EPOCH, periods=N_DAYS).month - 1).to_numpy()
-HEAT = "HEAT/HOT WATER"           # the only type with an independent need proxy
+HEAT = "HEAT/HOT WATER"           # the only type with a violation record to compare against
 MIN_EXPECTED_FADED, MIN_EXPECTED_FULL = 10, 30       # opacity classes for count-based layers
 MIN_RESP_FADED, MIN_RESP_FULL = 20, 60               # ... and for the response layer
 
@@ -118,7 +118,7 @@ class Store:
         elif layer in ("propensity", "burden", "gap"):
             if layer == "burden":
                 if ctype != HEAT:
-                    return self._unavailable(df, ctype, borough, "No independent need proxy exists for this complaint type. "
+                    return self._unavailable(df, ctype, borough, "There is no violation record for this complaint type. "
                                              "Burden is available for heat / hot water (HPD violations).")
                 obs = df.viol
                 exp = df.viol[m_city].sum() * df["pop"] / P
@@ -126,13 +126,13 @@ class Store:
                 rate = df.viol / df["pop"].where(df["pop"] > 0) / years * 1e5
             elif layer == "gap":
                 if ctype != HEAT:
-                    return self._unavailable(df, ctype, borough, "The need-gap layer needs an independent need proxy; "
-                                             "it is available for heat / hot water only.")
+                    return self._unavailable(df, ctype, borough, "Complaints can be compared with violations "
+                                             "for heat / hot water only.")
                 obs = df.n
                 v = df.viol[m_city]
                 exp = N * (df.viol + 0.5) / (v.sum() + 0.5 * m_city.sum())
                 what = "311 complaints"
-                rate = df.n / (df.viol + 0.5)          # complaints per verified violation (smoothed)
+                rate = df.n / (df.viol + 0.5)          # complaints per HPD violation (smoothed)
                 encoding = "surprise"
             else:
                 obs = df.n
@@ -162,16 +162,16 @@ class Store:
                 c = float(np.nanpercentile(np.abs(df.surprise[m_city]), 95))
                 c = max(round(c, 1), 0.5)
                 df["z"] = df.surprise.clip(-c, c)
-                lab = {"propensity": ("fewer requests than expected", "over-reported"),
-                       "burden": ("fewer violations than expected", "more violations than expected"),
-                       "gap": ("under-reported relative to need", "over-reported relative to need")}[layer]
+                low, high = {"propensity": ("fewer requests", "more requests"),
+                             "burden": ("fewer violations", "more violations"),
+                             "gap": ("fewer per violation", "more per violation")}[layer]
                 res = dict(zmin=-c, zmax=c, diverging=True, colorbar_title="Bayesian surprise<br>(bits, signed)",
-                           tickvals=[-c, 0, c], ticktext=["under-reported" if layer != "burden" else "fewer", "as expected",
-                                                          "over-reported" if layer != "burden" else "more"],
+                           tickvals=[-c, 0, c], ticktext=[low, "as expected", high],
                            headline={"propensity": f"{title}: surprise vs population-expected requests",
-                                     "burden": "Heat / hot water: verified need (HPD violations) vs population",
-                                     "gap": "Heat / hot water: complaints vs verified need"}[layer],
-                           note=f"Scale clipped at ±{c} bits. Faded tracts have few expected events, so the colour is noisy.")
+                                     "burden": "Heat / hot water: HPD violations vs population",
+                                     "gap": "Heat / hot water: complaints vs HPD violations"}[layer],
+                           note=f"Scale clipped at ±{c} bits. Faded tracts have few expected events, so the colour is noisy."
+                                + ("" if layer == "propensity" else " Most violations follow a 311 complaint, so tenants who never call are largely missing here too."))
             df["detail"] = (f"{what}: " + df.obs.round(0).astype(int).astype(str) + " observed vs "
                             + df.exp.round(1).astype(str) + " expected (×" + df.theta.round(2).astype(str)
                             + ", 95% CI " + df.theta_lo.round(2).astype(str) + "–" + df.theta_hi.round(2).astype(str) + ")")

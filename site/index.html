@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>311 Equity Lens</title>
-<meta name="description" content="NYC 311 service requests 2019-2024: reporting propensity, verified need and response-time disparities by census tract.">
+<meta name="description" content="NYC 311 service requests 2019-2024: reporting rates, HPD violations and response times by census tract.">
 <link rel="stylesheet" href="css/style.css">
 <script src="vendor/plotly.min.js"></script>
 </head>
@@ -80,9 +80,11 @@
     <ul>
       <li>Raw count maps mostly show where people live (the choropleth trap). Rate per 100k divides by population;
         Bayesian surprise also shrinks small-tract noise and shows how far each tract departs from what its population predicts.</li>
-      <li>Purple = fewer than expected (under-reported or faster), light grey = as expected, orange = more than expected (over-reported or slower).</li>
-      <li>Burden uses HPD heat / hot-water violations: a violation exists only after an inspector verified the problem, so it measures need without relying on a resident calling 311.
-        The need-gap layer compares complaints with that verified need.</li>
+      <li>Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower).
+        Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them.</li>
+      <li>Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these
+        violations follow a 311 heat request at the same lot within 14 days. Violations are therefore not an independent measure of need, and the
+        complaints-vs-violations layer shows where complaints lead to a violation more or less often than average.</li>
       <li>Response time is closed minus created date, closures within one year only. Agencies close requests differently (police arrival, work order, auto-close), so compare tracts within one complaint type.</li>
       <li>This is the static web version: it runs entirely in your browser from pre-aggregated data. Counts and rates are exact;
         response-time medians, percentiles and curves are interpolated from log-spaced bins (each about 19% wide), so they can differ slightly from the Python app.</li>

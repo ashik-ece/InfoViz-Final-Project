@@ -4,7 +4,7 @@ Pipeline (every step prints its row counts so joins can be checked):
   1. Tract boundaries (WGS84) + ACS demographics -> data/processed/tracts.parquet, tracts_simplified.geojson
   2. 311 requests: parse dates, drop rows without coordinates or outside NYC, assign each point to a census tract
      (point-in-polygon, nearest tract within ~60 m as fallback for shoreline points), compute response time.
-  3. HPD heat/hot-water violations: lot centroid (PLUTO) -> tract, counts per tract-year (the independent need proxy).
+  3. HPD heat/hot-water violations: lot centroid (PLUTO) -> tract, counts per tract-year (compared with complaints; see check_need_proxy.py).
 Outputs (data/processed/):
   tracts.parquet     one row per tract: geoid, borough, population, median income, income tier, ...
   requests.parquet   one row per 311 request: tract index, complaint type code, day index, response days (NaN if invalid)

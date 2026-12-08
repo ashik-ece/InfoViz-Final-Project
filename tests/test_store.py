@@ -43,7 +43,7 @@ def test_expected_counts_sum_to_observed_for_propensity(store):
 
 def test_burden_unavailable_outside_heat(store):
     res = store.layer("Illegal Parking", 2019, 2024, "burden", "rate", None)
-    assert res.table.z.isna().all() and "No independent need proxy" in res.note
+    assert res.table.z.isna().all() and "no violation record" in res.note
 
 
 def test_selection_mask_is_subset_of_scope(store):
