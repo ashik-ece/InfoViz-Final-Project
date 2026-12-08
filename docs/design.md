@@ -22,6 +22,7 @@
 5. **Selection by centroid points.** Plotly cannot box-select filled polygons reliably, so invisible centroid markers carry the box / lasso / click selection; selected tracts are outlined and the rest dimmed.
 6. **Default view is Street condition**, the type with the strongest per-resident rise with income. It is also the clearest lesson about denominators (decision 7).
 7. **Street conditions get a second denominator.** Per resident, the highest-income third of tracts files 2.04x as many street-condition requests as the lowest third; per km of street the figure is 1.15x, because those tracts have 1.77x as much street per resident. The insight panel states both for the borough in view (`data/processed/findings.json` has each borough). The map itself keeps the per-resident encoding so the six types stay comparable.
+8. **Neighbourhoods can be selected by name.** The map has no street or place labels, so a searchable list of neighbourhoods (NTAs, filtered by the borough control) selects their tracts exactly like a brush. It is also the way to select without a pointer.
 
 ## Statistics
 Empirical-Bayes Poisson-Gamma model per tract; surprise = KL(posterior || prior) in bits signed by direction (`src/stats.py`, unit-tested). Expected counts come from population share (propensity, burden) or from the share of violations (complaints vs violations). The Gamma shape is estimated by method of moments.

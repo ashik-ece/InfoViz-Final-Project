@@ -34,7 +34,7 @@ app.layout = html.Div(className="app", children=[
     html.Header([
         html.H1("311 Equity Lens: who reports, who needs, who waits"),
         html.P("NYC 311 requests 2019–2024 joined to census-tract demographics. Choose a complaint type and a layer, then drag a box "
-               "or lasso on the map (or click tracts) to see the same neighbourhoods in the calendar, the six complaint types and the "
+               "or lasso on the map, click tracts or find a neighbourhood by name to see the same neighbourhoods in the calendar, the six complaint types and the "
                "response-time curves. Colour is never the only cue: every claim is also stated in words and in the data table."),
     ]),
     html.Section(className="filters", **{"aria-label": "Filters"}, children=[
@@ -54,6 +54,8 @@ app.layout = html.Div(className="app", children=[
                       dcc.RadioItems(id="f-enc", className="radio", value="surprise",
                                      options=[{"label": label, "value": v} for v, label in ENCODINGS], inline=True)]),
             html.Div([html.Span("Selection", className="ctl-label"), html.Span(id="chips"), html.Button("Clear selection", id="clear", className="btn", n_clicks=0)]),
+            html.Div(className="finder", children=[html.Label("Find a neighbourhood", htmlFor="f-nta"),
+                      dcc.Dropdown(id="f-nta", options=store.neighbourhoods(None), placeholder="Type a name to select it")]),
         ]),
     ]),
     dcc.Store(id="sel"),
@@ -113,12 +115,25 @@ app.layout = html.Div(className="app", children=[
 ])
 
 
-@app.callback(Output("sel", "data"), Input("map", "selectedData"), Input("clear", "n_clicks"), Input("f-boro", "value"), prevent_initial_call=True)
-def store_selection(selected, _clicks, _boro):
-    if ctx.triggered_id in ("clear", "f-boro") or not selected:
-        return None
+def resolve_selection(trigger, selected, neighbourhood):
+    """The selected tracts and the neighbourhood box, after the control named `trigger` changed."""
+    if trigger == "f-nta":
+        return (store.neighbourhood_tracts(neighbourhood) or None, neighbourhood) if neighbourhood else (None, None)
+    if trigger in ("clear", "f-boro") or not selected:
+        return None, None
     idx = [int(p["customdata"]) for p in selected.get("points", []) if p.get("customdata") is not None]
-    return sorted(set(idx)) or None
+    return sorted(set(idx)) or None, None
+
+
+@app.callback(Output("sel", "data"), Output("f-nta", "value"), Input("map", "selectedData"), Input("clear", "n_clicks"),
+              Input("f-boro", "value"), Input("f-nta", "value"), prevent_initial_call=True)
+def store_selection(selected, _clicks, _boro, neighbourhood):
+    return resolve_selection(ctx.triggered_id, selected, neighbourhood)
+
+
+@app.callback(Output("f-nta", "options"), Input("f-boro", "value"))
+def neighbourhood_options(boro):
+    return store.neighbourhoods(None if boro == "all" else boro)
 
 
 @app.callback(
@@ -126,9 +141,9 @@ def store_selection(selected, _clicks, _boro):
     Output("map-title", "children"), Output("cal-title", "children"), Output("ecdf-title", "children"),
     Output("insight", "children"), Output("chips", "children"), Output("table", "data"),
     Input("f-type", "value"), Input("f-years", "value"), Input("f-boro", "value"), Input("f-layer", "value"), Input("f-enc", "value"),
-    Input("sel", "data"), State("clear", "n_clicks"),
+    Input("sel", "data"), State("clear", "n_clicks"), State("f-nta", "value"),
 )
-def update(ctype, years, boro, layer, enc, selected, clears):
+def update(ctype, years, boro, layer, enc, selected, clears, neighbourhood=None):
     y0, y1 = years
     borough = None if boro == "all" else boro
     short = COMPLAINT_TYPES[ctype]["short"]
@@ -136,7 +151,7 @@ def update(ctype, years, boro, layer, enc, selected, clears):
     scope = store.scope_mask(borough)
     sel_mask = store.selection_mask(selected, borough)
     has_sel = bool(selected) and bool(scope[selected].any())
-    fig_map = figures.map_figure(res, list(np.where(sel_mask)[0]) if has_sel else None, store.tracts, uirev=f"{boro}-{clears}")
+    fig_map = figures.map_figure(res, list(np.where(sel_mask)[0]) if has_sel else None, store.tracts, uirev=f"{boro}-{clears}-{neighbourhood}")
 
     daily = store.daily_counts(ctype, y0, y1, sel_mask)
     fig_cal = figures.calendar_figure(daily, y0, y1, short)

@@ -501,7 +501,9 @@ function buildControls() {
   $("f-type").onchange = (e) => { state.type = e.target.value; render(); };
   $("f-y0").onchange = (e) => { state.y0 = +e.target.value; if (state.y1 < state.y0) { state.y1 = state.y0; $("f-y1").value = state.y1; } render(); };
   $("f-y1").onchange = (e) => { state.y1 = +e.target.value; if (state.y0 > state.y1) { state.y0 = state.y1; $("f-y0").value = state.y0; } render(); };
-  $("f-boro").onchange = (e) => { state.boro = e.target.value; setSel(null, false); render(); };
+  $("f-boro").onchange = (e) => { state.boro = e.target.value; buildNeighbourhoods(); setSel(null, false); render(); };
+  $("f-nta").onchange = (e) => selectNeighbourhood(e.target.value);
+  buildNeighbourhoods();
   $("f-layer").onchange = (e) => { state.layer = e.target.value; render(); };
   $("f-enc").onchange = (e) => { state.enc = e.target.value; render(); };
   $("clear").onclick = () => { state.clears++; setSel(null); };
@@ -513,8 +515,30 @@ function buildControls() {
   thead.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset.k) { e.preventDefault(); sortTable(e.target.dataset.k); } };
 }
 
+// Neighbourhood (NTA) menu, grouped by borough and limited to the borough filter; some names occur in two boroughs.
+function buildNeighbourhoods() {
+  const t = S.tracts, groups = new Map();
+  S.mapped.forEach((m, i) => {
+    if (!m || (state.boro && t.boro_code[i] !== state.boro)) return;
+    if (!groups.has(t.boro[i])) groups.set(t.boro[i], new Set());
+    groups.get(t.boro[i]).add(t.nta[i]);
+  });
+  $("f-nta").replaceChildren(el("option", { value: "", text: "Choose to select it" }), ...[...groups].sort().map(([boro, names]) =>
+    el("optgroup", { label: boro }, ...[...names].sort().map((n) => el("option", { value: `${boro}|${n}`, text: n })))));
+}
+
+function selectNeighbourhood(key) {
+  if (!key) return setSel(null);
+  const t = S.tracts, set = new Set();
+  S.mapped.forEach((m, i) => { if (m && `${t.boro[i]}|${t.nta[i]}` === key) set.add(i); });
+  state.clears++;                                   // drops an old brush box from the map
+  setSel(set);
+  $("f-nta").value = key;
+}
+
 function setSel(set, rerender = true) {
   state.sel = set && set.size ? set : null;
+  $("f-nta").value = "";
   state.selRev++;
   if (rerender) render();
 }

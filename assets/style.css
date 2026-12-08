@@ -19,6 +19,7 @@ header p { margin:0 0 8px; color:var(--muted); max-width:1100px; line-height:1.4
 .insight { border-left:4px solid var(--accent); }
 .insight ul { margin:4px 0 0 16px; padding:0; } .insight li { margin-bottom:6px; line-height:1.4; }
 .insight .foot { color:var(--muted); font-size:12px; margin-top:8px; }
+.finder { min-width:300px; flex:1; max-width:420px; }
 .chip { display:inline-flex; gap:8px; align-items:center; background:#EDE9F5; border:1px solid #B2ABD2; color:#2B1A4F; border-radius:14px; padding:2px 10px; font-size:12px; margin-right:6px; }
 button.btn { background:#fff; color:var(--ink); border:1px solid #8C8C8C; border-radius:4px; padding:4px 10px; font-size:12px; cursor:pointer; }
 button.btn:hover { background:#EDE9F5; } button.btn:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #E66101; outline-offset:1px; }
