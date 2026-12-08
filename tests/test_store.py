@@ -62,3 +62,11 @@ def test_year_filter_narrows_counts(store):
     full = store.tract_agg("Illegal Parking", 2019, 2024).n.sum()
     one = store.tract_agg("Illegal Parking", 2022, 2022).n.sum()
     assert 0 < one < full
+
+
+def test_selection_outside_the_view_falls_back_to_the_whole_view(store):
+    manhattan = store.scope_mask("061")
+    elsewhere = int(np.where(store.scope_mask("047"))[0][0])
+    assert (store.selection_mask([elsewhere], "061") == manhattan).all()
+    inside = int(np.where(manhattan)[0][0])
+    assert store.selection_mask([inside, elsewhere], "061").sum() == 1

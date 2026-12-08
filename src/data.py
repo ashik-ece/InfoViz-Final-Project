@@ -196,7 +196,8 @@ class Store:
             return scope
         sel = np.zeros(self.T, bool)
         sel[np.asarray(selected, dtype=int)] = True
-        return sel & scope
+        sel &= scope
+        return sel if sel.any() else scope        # a selection with no tract in view means the whole view
 
     def daily_counts(self, ctype: str, y0: int, y1: int, sel: np.ndarray) -> np.ndarray:
         lo, hi = self._slice(ctype, y0, y1)
