@@ -61,7 +61,7 @@ tests/                   pytest: statistics, cleaning rules, data-layer invarian
 check_accessibility.py   colour-vision / contrast report -> docs/accessibility.md
 docs/design.md           channel table, design decisions, data-cleaning log
 docs/screenshots/        screenshots of the dashboard states
-abstract/                Phase A abstract and cover page (LaTeX)
+abstract/                Phase A abstract (LaTeX)
 ```
 
 ## Tests and checks
@@ -81,5 +81,3 @@ Reporting-propensity background: C. E. Kontokosta, B. Hong, K. Korsberg, "Equity
 
 ## Limitations
 Descriptive, not causal. Income terciles are tract-level (ecological). Response time is closed minus created and agencies close requests differently, so compare within a complaint type. Some requests lack coordinates (street conditions: 6% in 2019, 29% in 2024). A default-location artifact in residential noise was removed (see `docs/design.md`). Burden and need gap exist for heat / hot water only.
-
-Parts of this project (code and documentation) were drafted with an AI coding assistant.
