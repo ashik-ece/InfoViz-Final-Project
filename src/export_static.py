@@ -81,6 +81,8 @@ def main() -> None:
         "income": [None if pd.isna(v) else int(round(v)) for v in tr.median_income],
         "tier": tr.income_tier.astype(int).tolist(), "mapped": tr.mapped.astype(int).tolist(),
         "lon": tr.lon.round(5).tolist(), "lat": tr.lat.round(5).tolist(),
+        "street_km": pd.read_csv(PROCESSED / "tract_streets.csv", dtype={"geoid": str}).set_index("geoid")
+                       .street_km.reindex(tr.geoid).round(3).tolist(),
     }
     (OUT / "tracts.json").write_text(json.dumps(tracts, separators=(",", ":")))
     quality = json.loads((PROCESSED / "quality_report.json").read_text())

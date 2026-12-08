@@ -5,8 +5,8 @@ NYU Tandon, CS-GY 6313 Information Visualization, final project (Ashik M John).
 
 **Live demo: <https://ashik-ece.github.io/InfoViz-Final-Project/>** (static version, runs in the browser; no install).
 
-A Python / Plotly Dash dashboard with four linked views. Raw 311 counts mostly show where people live; this tool separates
-**what residents report** (propensity), **what is verifiably wrong** (burden, from HPD violations) and **how fast agencies respond**.
+A Python / Plotly Dash dashboard with four linked views. A raw count of 311 requests is a poor guide to where problems are; this tool
+shows **what residents report** relative to population, **what inspectors confirmed** (HPD violations) and **how fast agencies respond**.
 
 ![dashboard](docs/screenshots/04_need_gap_heat_full_dashboard.jpg)
 
@@ -30,12 +30,12 @@ Preview it locally with `make serve-site`. Each push to `main` that changes `sit
 `.github/workflows/pages.yml`.
 
 ## Using it
-1. **Filter bar:** complaint type, years (2019-2024), borough, **layer** (Propensity, Burden, Response, Need gap) and **map encoding** (Bayesian surprise, rate per 100k, raw count).
+1. **Filter bar:** complaint type, years (2019-2024), borough, **layer** (Propensity, Burden, Response, Complaints vs violations) and **map encoding** (Bayesian surprise, rate per 100k, raw count).
 2. **Brush the map** (box or lasso tool in the plot toolbar, or click tracts): the calendar (B), the six small multiples (C), the response-time ECDFs (D), the insight panel and the data table all switch to the selected tracts. "Clear selection" resets.
-3. **Compare encodings:** switch *Raw count -> Rate -> Surprise* on the same complaint type to see the choropleth trap disappear.
+3. **Compare encodings:** switch *Raw count -> Rate -> Surprise* on the same complaint type and watch the hot spots move.
 4. The **insight panel** writes the numbers in words (rate vs city, median and 90th-percentile response gap by income third, data caveats). The **data table** (export CSV) repeats the map values, so nothing depends on colour or hover alone.
 
-Example: *Street condition, Propensity, Bayesian surprise*: Staten Island and eastern Queens are orange (more requests than population predicts), the Bronx and central Brooklyn purple (fewer). Complaints per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest. *Heat / hot water* shows the opposite sign, and a further layer compares heat complaints with HPD violations.
+Example: *Street condition, Propensity, Bayesian surprise*: Staten Island and eastern Queens are orange (more requests than population predicts), the Bronx and central Brooklyn purple (fewer). Requests per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest, but per km of street the difference is only 1.15x, because higher-income tracts have more street per resident. *Heat / hot water* shows the opposite sign, and a further layer compares heat complaints with HPD violations.
 
 ## User study
 A timed, browser-only study compares the raw-count, rate and surprise maps (error rate and time), then runs three
@@ -47,9 +47,10 @@ dashboard tasks and the System Usability Scale: `site/study/`. Design and proced
 python -m src.fetch_tracts_acs     # 2020 tract boundaries (NYC Open Data) + ACS 5-year demographics (Census Reporter API)
 python -m src.fetch_hpd            # HPD heat / hot-water violations + MapPLUTO lot centroids (need proxy)
 python -m src.fetch_311            # 311 requests, one CSV per type-month, resumable
+python -m src.fetch_streets        # street centerlines -> street length per tract
 python -m src.build_dataset        # clean, geocode to tracts, write data/processed/ and assets/tracts_simplified.geojson
 ```
-(`make data` runs all four.) No API keys are needed. `data/raw/` is git-ignored; `data/processed/` is committed.
+(`make data` runs all five.) No API keys are needed. `data/raw/` is git-ignored; `data/processed/` is committed.
 
 ## Project layout
 ```
@@ -59,6 +60,7 @@ src/fetch_*.py           downloaders (resumable)
 src/build_dataset.py     cleaning, tract assignment, aggregation, quality_report.json
 src/stats.py             Poisson-Gamma smoothing and Bayesian surprise
 src/check_need_proxy.py  how often a heat violation follows a 311 request at the same lot
+src/findings.py          every number quoted about the data -> data/processed/findings.json
 src/data.py              query layer (map layers, selection-driven views)
 src/export_static.py     aggregates for the static site -> site/data/
 site/                    static GitHub Pages version (index.html, js/app.js, js/stats.js, vendored plotly.js)
@@ -73,13 +75,13 @@ abstract/                Phase A abstract (LaTeX)
 
 ## Tests and checks
 ```bash
-python -m pytest -q            # 36 tests (the JS checks need Node.js)
+python -m pytest -q            # 39 tests (the JS checks need Node.js)
 python check_accessibility.py  # palette contrast, greyscale and CVD simulation
 ```
 
 ## Data sources
 * NYC Open Data, *311 Service Requests* 2020-present (`erm2-nwe9`) and 2010-2019 (`76ig-c548`).
-* NYC Open Data, *Housing Maintenance Code Violations* (`wvxf-dwi5`), *MapPLUTO* (`64uk-42ks`), *2020 Census Tracts* (`63ge-mke6`).
+* NYC Open Data, *Housing Maintenance Code Violations* (`wvxf-dwi5`), *MapPLUTO* (`64uk-42ks`), *2020 Census Tracts* (`63ge-mke6`), *Centerline* (`inkn-q76z`).
 * U.S. Census Bureau ACS 5-year estimates (2020-2024) via Census Reporter: population, median household income, race, Hispanic origin.
 
 ## Method and references
