@@ -22,6 +22,9 @@ const LAYERS = [["propensity", "Propensity (what residents report)"], ["burden",
   ["response", "Response (time to close)"], ["gap", "Complaints vs violations (heat only)"]];
 const ENCODINGS = [["surprise", "Bayesian surprise"], ["rate", "Rate per 100k"], ["count", "Raw count"]];
 const PLOT_CFG = { displaylogo: false, responsive: true };
+// Plotly fetches a world base map for any geo plot, by default from its CDN. None is drawn here, so an empty local
+// file stands in and the map has no outside dependency.
+const TOPOJSON_URL = new URL("vendor/topojson/", document.baseURI).href;
 
 // ---- DOM helpers (no innerHTML: all text goes through textContent) ----------------------------------------------
 const $ = (id) => document.getElementById(id);
@@ -557,7 +560,7 @@ async function render() {
   if (token !== renderToken) return;
 
   await Promise.all([
-    Plotly.react("map", m.data, m.layout, { ...PLOT_CFG, scrollZoom: true, modeBarButtonsToRemove: ["pan2d", "toImage"] }),
+    Plotly.react("map", m.data, m.layout, { ...PLOT_CFG, scrollZoom: true, modeBarButtonsToRemove: ["pan2d", "toImage"], topojsonURL: TOPOJSON_URL }),
     Plotly.react("cal", cal.data, cal.layout, { ...PLOT_CFG, displayModeBar: false }),
     Plotly.react("sm", sm.data, sm.layout, { ...PLOT_CFG, displayModeBar: false }),
     Plotly.react("ecdf", ec.data, ec.layout, { ...PLOT_CFG, displayModeBar: false }),

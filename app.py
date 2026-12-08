@@ -59,7 +59,9 @@ app.layout = html.Div(className="app", children=[
         html.Section(className="panel map-panel", children=[
             html.H2([html.Span("A", className="tag"), html.Span(id="map-title")]),
             html.P("Faded tracts have few expected events (noisy). Grey = no data. Use the box / lasso tool in the plot toolbar, or click.", className="sub"),
-            dcc.Graph(id="map", config={"displaylogo": False, "modeBarButtonsToRemove": ["pan2d", "toImage"], "scrollZoom": True},
+            dcc.Graph(id="map", # no base map is drawn: an empty local file replaces the one Plotly would fetch from its CDN
+                      config={"displaylogo": False, "modeBarButtonsToRemove": ["pan2d", "toImage"], "scrollZoom": True,
+                              "topojsonURL": "/assets/topojson/"},
                       style={"height": "640px"}),
         ]),
         html.Section(className="panel", children=[
