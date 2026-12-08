@@ -16,11 +16,11 @@ import os
 
 import numpy as np
 import pandas as pd
-from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html, no_update
+from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html
 
 from src import figures, insights
 from src.config import BOROUGHS, COMPLAINT_TYPES, YEARS
-from src.data import HEAT, TYPES, get_store
+from src.data import get_store
 
 store = get_store()
 app = Dash(__name__, title="311 Equity Lens")
@@ -49,10 +49,10 @@ app.layout = html.Div(className="app", children=[
         html.Div(className="row2", children=[
             html.Div([html.Span("Layer", className="ctl-label"),
                       dcc.RadioItems(id="f-layer", className="radio", value="propensity",
-                                     options=[{"label": l, "value": v} for v, l in LAYERS], inline=True)]),
+                                     options=[{"label": label, "value": v} for v, label in LAYERS], inline=True)]),
             html.Div([html.Span("Map encoding (propensity and burden)", className="ctl-label"),
                       dcc.RadioItems(id="f-enc", className="radio", value="surprise",
-                                     options=[{"label": l, "value": v} for v, l in ENCODINGS], inline=True)]),
+                                     options=[{"label": label, "value": v} for v, label in ENCODINGS], inline=True)]),
             html.Div([html.Span("Selection", className="ctl-label"), html.Span(id="chips"), html.Button("Clear selection", id="clear", className="btn", n_clicks=0)]),
         ]),
     ]),
@@ -104,10 +104,12 @@ app.layout = html.Div(className="app", children=[
             html.Li("Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these "
                     "violations follow a 311 heat request at the same lot within 14 days. Violations are therefore not an independent measure of need, and the "
                     "complaints-vs-violations layer shows where complaints lead to a violation more or less often than average."),
-            html.Li("Response time is closed minus created date, closures within one year only. Agencies close requests differently (police arrival, work order, auto-close), so compare tracts within one complaint type."),
+            html.Li("Response time is closed minus created date, closures within one year only. Agencies close requests differently "
+                    "(police arrival, work order, auto-close), so compare tracts within one complaint type."),
         ]),
     ]),
-    html.Footer("Data: NYC Open Data 311 Service Requests and HPD Housing Maintenance Code Violations; ACS 5-year estimates (Census Bureau). Method: empirical-Bayes Poisson-Gamma surprise after Correll & Heer (2017)."),
+    html.Footer("Data: NYC Open Data 311 Service Requests and HPD Housing Maintenance Code Violations; ACS 5-year estimates (Census Bureau). "
+                "Method: empirical-Bayes Poisson-Gamma surprise after Correll & Heer (2017)."),
 ])
 
 

@@ -7,8 +7,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from src import palette as P
-from src.config import COMPLAINT_TYPES, YEARS
-from src.data import EPOCH, LayerResult, TYPES, YEAR_START
+from src.config import COMPLAINT_TYPES
+from src.data import EPOCH, TYPES, LayerResult
 
 FONT = dict(family="Inter, 'Helvetica Neue', Arial, sans-serif", size=12, color=P.INK)
 OPACITY = {0: 0.35, 1: 0.65, 2: 1.0}      # certainty class -> opacity (uncertainty is quiet, not loud)

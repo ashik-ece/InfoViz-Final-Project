@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from src.config import BOROUGHS, COMPLAINT_TYPES, PROCESSED, ROOT, YEARS
-from src.data import N_DAYS, MONTH_OF_DAY, TYPES
+from src.data import MONTH_OF_DAY, N_DAYS, TYPES
 
 SITE = ROOT / "site"
 OUT = SITE / "data"

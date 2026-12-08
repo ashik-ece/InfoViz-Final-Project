@@ -15,12 +15,13 @@ Outputs (data/processed/):
 Usage: python -m src.build_dataset
 """
 import json
+
 import numpy as np
 import pandas as pd
 import shapely
-from shapely.geometry import shape, mapping
+from shapely.geometry import mapping, shape
 
-from src.config import (BOROUGHS, COMPLAINT_TYPES, MAX_RESPONSE_DAYS, MIN_POPULATION, PROCESSED, RAW, ROOT)
+from src.config import COMPLAINT_TYPES, MAX_RESPONSE_DAYS, MIN_POPULATION, PROCESSED, RAW, ROOT
 from src.fetch_311 import slug
 
 EPOCH = pd.Timestamp("2019-01-01")
@@ -105,7 +106,7 @@ def drop_default_location_hotspots(df: pd.DataFrame, ctype: str, report: dict) -
 def load_311(tr, geoms, report):
     tree = build_tree(geoms)
     frames = []
-    for code, (ctype, meta) in enumerate(COMPLAINT_TYPES.items()):
+    for code, ctype in enumerate(COMPLAINT_TYPES):
         files = sorted((RAW / "311").glob(f"{slug(ctype)}_*.csv"))
         if not files:
             print(f"WARNING: no raw files for {ctype}; run python -m src.fetch_311", flush=True)

@@ -10,6 +10,7 @@ colour-vision-deficiency simulations of every palette).
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -103,7 +104,7 @@ def main():
               "Ordered data is carried by lightness, so the ramp survives greyscale and every CVD type.", ""]
 
     lines += ["## Income tiers (ECDF lines): lightness-ordered blues plus dash style", "", "| Tier | Hex | L* | Contrast vs white (graphics need 3:1) | Dash |", "|---|---|---|---|---|"]
-    for k, v in P.TIER.items():
+    for v in P.TIER.values():
         lines.append(f"| {v['label']} | `{v['color']}` | {lstar(rgb(v['color'])):.0f} | {contrast(v['color'], '#FFFFFF'):.1f}:1 | {v['dash']} |")
 
     lines += ["", "## Text contrast", "", "| Text | Colour on | Ratio | WCAG AA (4.5:1) |", "|---|---|---|---|"]
@@ -123,7 +124,8 @@ def main():
         for j, (vn, f) in enumerate(views):
             img = np.array([f(c) for c in arr])[None, :, :]
             axes[i, j].imshow(np.clip(img, 0, 1), aspect="auto", interpolation="nearest")
-            axes[i, j].set_xticks([]); axes[i, j].set_yticks([])
+            axes[i, j].set_xticks([])
+            axes[i, j].set_yticks([])
             if i == 0:
                 axes[i, j].set_title(vn)
             if j == 0:

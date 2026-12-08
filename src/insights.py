@@ -3,8 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.config import COMPLAINT_TYPES, BOROUGHS
-from src.palette import TIER
+from src.config import BOROUGHS, COMPLAINT_TYPES
 
 
 def _q(v: np.ndarray, q: float) -> float:
