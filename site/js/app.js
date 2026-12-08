@@ -67,6 +67,7 @@ async function init() {
   S.short = Object.fromEntries(meta.types.map((t) => [t.key, t.short]));
   S.years = meta.years;
   S.pop = Float64Array.from(tracts.pop);
+  S.streetKm = Float64Array.from(tracts.street_km ?? tracts.pop.map(() => 0));   // a cached older file has no lengths
   S.mapped = Uint8Array.from(tracts.mapped);
   S.tier = Int8Array.from(tracts.tier);
   S.idxOfGeoid = new Map(tracts.geoid.map((g, i) => [g, i]));
@@ -161,7 +162,7 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
       const zmax = percentile(pick(obs, city), 97);
       z.set(obs);
       res = { zmin: 0, zmax, diverging: false, colorbarTitle: `${what} (total)`, tickvals: [0, zmax], ticktext: ["0", `${fmt(zmax)}+`],
-        headline: `${title}: raw counts (mostly shows where people live)`, note: "Raw counts mostly track population: the choropleth trap." };
+        headline: `${title}: raw counts (not adjusted for population)`, note: "Raw counts ignore how many people live in each tract; compare with rate or surprise." };
     } else if (enc === "rate") {
       const zmax = percentile(pick(rate, city), 97);
       z.set(rate);
@@ -373,6 +374,19 @@ function ecdfFigure(hists, hasSel) {
 // ---- insights (src/insights.py) ----------------------------------------------------------------------------------
 const fmtDays = (d) => (!Number.isFinite(d) ? "n/a" : d < 1 ? `${(d * 24).toFixed(1)} h` : `${d.toFixed(1)} days`);
 
+// Street conditions scale with streets as much as with people, so compare income thirds on both denominators.
+function denominatorCheck(n, scope, where) {
+  const total = (k) => {
+    const m = scope.map((v, i) => (v && S.tier[i] === k ? 1 : 0));
+    return [sum(n, m), sum(S.pop, m), sum(S.streetKm, m)];
+  };
+  const [nLo, popLo, kmLo] = total(0), [nHi, popHi, kmHi] = total(2);
+  if ([nLo, popLo, kmLo, nHi, popHi, kmHi].some((v) => v <= 0)) return "";
+  return `Denominator check (${where}): the highest-income third of tracts files ${fx((nHi / popHi) / (nLo / popLo), 2)}× ` +
+    `as many requests per resident as the lowest third, and ${fx((nHi / kmHi) / (nLo / kmLo), 2)}× per km of street. ` +
+    `It has ${fx((kmHi / popHi) / (kmLo / popLo), 2)}× as much street per resident.`;
+}
+
 function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res, hists) {
   const short = S.short[ctype].toLowerCase(), years = y1 - y0 + 1, span = y0 === y1 ? `${y0}` : `${y0}–${y1}`;
   const where = boro ? S.meta.boroughs[boro] : "New York City";
@@ -383,6 +397,11 @@ function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res, hists) {
   const scope = hasSel ? (nTr === 1 ? "The selected tract" : `The ${nTr} selected tracts`) : `All ${nTr} mapped tracts in ${where}`;
   lines.push(`${scope} (${fmt(pop)} residents) filed ${fmt(n)} ${short} requests in ${span}: ${fmt(rate)} per 100k residents per year, ` +
     `${fx(rate / cityRate, 2)}× the citywide rate (${fmt(cityRate)}).`);
+  if (ctype === "Street Condition") {
+    const scopeMask = S.mapped.map((v, i) => (v && (!boro || S.tracts.boro_code[i] === boro) ? 1 : 0));
+    const line = denominatorCheck(agg.n, scopeMask, where);
+    if (line) lines.push(line);
+  }
   const q = (h, p) => histQuantile(h, S.edges, p);
   if (sum(hists[0]) >= 30 && sum(hists[2]) >= 30) {
     const mLo = q(hists[0], 0.5), mHi = q(hists[2], 0.5), pLo = q(hists[0], 0.9), pHi = q(hists[2], 0.9);

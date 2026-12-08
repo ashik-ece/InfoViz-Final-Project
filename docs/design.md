@@ -20,7 +20,8 @@
 4. **Fourth layer "Complaints vs violations"** was added next to Propensity / Burden / Response. It shows where complaints lead to a confirmed violation more or less often than average.
    The violations are **not an independent measure of need**: 90.5% of heat and hot-water violations (2019-2024) had a 311 heat request at the same tax lot in the 14 days up to the inspection, against 25.5% in the same window a year earlier (`python -m src.check_need_proxy`). A building whose tenants never call is unlikely to be inspected, so no layer here can measure silent under-reporting.
 5. **Selection by centroid points.** Plotly cannot box-select filled polygons reliably, so invisible centroid markers carry the box / lasso / click selection; selected tracts are outlined and the rest dimmed.
-6. **Default view is Street condition**, the clearest case of reporting propensity diverging from population (reported far more per capita in higher-income tracts).
+6. **Default view is Street condition**, the type with the strongest per-resident rise with income. It is also the clearest lesson about denominators (decision 7).
+7. **Street conditions get a second denominator.** Per resident, the highest-income third of tracts files 2.04x as many street-condition requests as the lowest third; per km of street the figure is 1.15x, because those tracts have 1.77x as much street per resident. The insight panel states both for the borough in view (`data/processed/findings.json` has each borough). The map itself keeps the per-resident encoding so the six types stay comparable.
 
 ## Statistics
 Empirical-Bayes Poisson-Gamma model per tract; surprise = KL(posterior || prior) in bits signed by direction (`src/stats.py`, unit-tested). Expected counts come from population share (propensity, burden) or from the share of violations (complaints vs violations). The Gamma shape is estimated by method of moments.

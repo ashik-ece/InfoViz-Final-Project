@@ -1,0 +1,317 @@
+{
+ "years": [
+  2019,
+  2024
+ ],
+ "overview": {
+  "mapped_tracts": 2211,
+  "all_tracts": 2325,
+  "residents_in_mapped_tracts": 8478546,
+  "requests_on_the_map": {
+   "Residential noise": 1778908,
+   "Heat / hot water": 1334674,
+   "Illegal parking": 2052400,
+   "Street condition": 341406,
+   "Rodents": 217948,
+   "Water system": 342174
+  }
+ },
+ "count_versus_population": {
+  "Residential noise": {
+   "rank_correlation_count_population": 0.58,
+   "rank_correlation_count_rate": 0.85,
+   "top100_shared_count_rate": 52,
+   "top100_shared_count_surprise": 67,
+   "top100_shared_rate_surprise": 84
+  },
+  "Heat / hot water": {
+   "rank_correlation_count_population": 0.47,
+   "rank_correlation_count_rate": 0.94,
+   "top100_shared_count_rate": 58,
+   "top100_shared_count_surprise": 69,
+   "top100_shared_rate_surprise": 89
+  },
+  "Illegal parking": {
+   "rank_correlation_count_population": 0.34,
+   "rank_correlation_count_rate": 0.79,
+   "top100_shared_count_rate": 55,
+   "top100_shared_count_surprise": 61,
+   "top100_shared_rate_surprise": 94
+  },
+  "Street condition": {
+   "rank_correlation_count_population": 0.31,
+   "rank_correlation_count_rate": 0.74,
+   "top100_shared_count_rate": 40,
+   "top100_shared_count_surprise": 44,
+   "top100_shared_rate_surprise": 92
+  },
+  "Rodents": {
+   "rank_correlation_count_population": 0.52,
+   "rank_correlation_count_rate": 0.86,
+   "top100_shared_count_rate": 56,
+   "top100_shared_count_surprise": 71,
+   "top100_shared_rate_surprise": 85
+  },
+  "Water system": {
+   "rank_correlation_count_population": 0.45,
+   "rank_correlation_count_rate": 0.7,
+   "top100_shared_count_rate": 35,
+   "top100_shared_count_surprise": 50,
+   "top100_shared_rate_surprise": 85
+  }
+ },
+ "requests_per_100k_by_income": {
+  "Residential noise": {
+   "lowest": 4734.325,
+   "middle": 3248.931,
+   "highest": 2360.599
+  },
+  "Heat / hot water": {
+   "lowest": 3984.948,
+   "middle": 2451.912,
+   "highest": 1295.412
+  },
+  "Illegal parking": {
+   "lowest": 3221.205,
+   "middle": 4674.182,
+   "highest": 4372.434
+  },
+  "Street condition": {
+   "lowest": 441.816,
+   "middle": 685.814,
+   "highest": 899.146
+  },
+  "Rodents": {
+   "lowest": 429.187,
+   "middle": 413.709,
+   "highest": 443.991
+  },
+  "Water system": {
+   "lowest": 680.574,
+   "middle": 667.652,
+   "highest": 668.137
+  }
+ },
+ "street_condition_robustness": {
+  "street_km_per_1000_residents": {
+   "lowest": 0.797,
+   "middle": 1.252,
+   "highest": 1.408
+  },
+  "per_100k_residents_per_year": {
+   "New York City": {
+    "lowest": 441.816,
+    "middle": 685.814,
+    "highest": 899.146
+   },
+   "Bronx": {
+    "lowest": 375.014,
+    "middle": 664.697,
+    "highest": 883.838
+   },
+   "Brooklyn": {
+    "lowest": 465.006,
+    "middle": 565.801,
+    "highest": 759.56
+   },
+   "Manhattan": {
+    "lowest": 313.347,
+    "middle": 455.201,
+    "highest": 765.752
+   },
+   "Queens": {
+    "lowest": 600.727,
+    "middle": 783.416,
+    "highest": 1014.926
+   },
+   "Staten Island": {
+    "lowest": 915.225,
+    "middle": 1155.665,
+    "highest": 1384.355
+   }
+  },
+  "per_street_km_per_year": {
+   "New York City": {
+    "lowest": 5.547,
+    "middle": 5.479,
+    "highest": 6.387
+   },
+   "Bronx": {
+    "lowest": 5.1,
+    "middle": 4.861,
+    "highest": 5.167
+   },
+   "Brooklyn": {
+    "lowest": 5.745,
+    "middle": 5.822,
+    "highest": 7.026
+   },
+   "Manhattan": {
+    "lowest": 7.044,
+    "middle": 8.57,
+    "highest": 14.703
+   },
+   "Queens": {
+    "lowest": 5.714,
+    "middle": 5.419,
+    "highest": 5.058
+   },
+   "Staten Island": {
+    "lowest": 4.295,
+    "middle": 4.381,
+    "highest": 4.054
+   }
+  }
+ },
+ "heat": {
+  "complaints_per_100k_per_year": {
+   "lowest": 3984.948,
+   "middle": 2451.912,
+   "highest": 1295.412
+  },
+  "violations_per_100k_per_year": {
+   "lowest": 291.488,
+   "middle": 180.832,
+   "highest": 104.042
+  },
+  "complaints_per_violation": {
+   "lowest": 13.671,
+   "middle": 13.559,
+   "highest": 12.451
+  }
+ },
+ "response_times": {
+  "Residential noise": {
+   "all": {
+    "median_days": 0.033,
+    "p90_days": 0.19,
+    "closed_requests": 1778347
+   },
+   "lowest": {
+    "median_days": 0.034,
+    "p90_days": 0.21,
+    "closed_requests": 875366
+   },
+   "middle": {
+    "median_days": 0.034,
+    "p90_days": 0.18,
+    "closed_requests": 492129
+   },
+   "highest": {
+    "median_days": 0.03,
+    "p90_days": 0.17,
+    "closed_requests": 399964
+   }
+  },
+  "Heat / hot water": {
+   "all": {
+    "median_days": 1.838,
+    "p90_days": 4.13,
+    "closed_requests": 1330665
+   },
+   "lowest": {
+    "median_days": 1.794,
+    "p90_days": 4.02,
+    "closed_requests": 734943
+   },
+   "middle": {
+    "median_days": 1.853,
+    "p90_days": 4.23,
+    "closed_requests": 370347
+   },
+   "highest": {
+    "median_days": 1.951,
+    "p90_days": 4.37,
+    "closed_requests": 218845
+   }
+  },
+  "Illegal parking": {
+   "all": {
+    "median_days": 0.046,
+    "p90_days": 0.24,
+    "closed_requests": 2052289
+   },
+   "lowest": {
+    "median_days": 0.047,
+    "p90_days": 0.26,
+    "closed_requests": 595754
+   },
+   "middle": {
+    "median_days": 0.052,
+    "p90_days": 0.26,
+    "closed_requests": 708202
+   },
+   "highest": {
+    "median_days": 0.041,
+    "p90_days": 0.21,
+    "closed_requests": 740970
+   }
+  },
+  "Street condition": {
+   "all": {
+    "median_days": 1.641,
+    "p90_days": 11.54,
+    "closed_requests": 333530
+   },
+   "lowest": {
+    "median_days": 1.547,
+    "p90_days": 10.89,
+    "closed_requests": 79684
+   },
+   "middle": {
+    "median_days": 1.714,
+    "p90_days": 12.47,
+    "closed_requests": 101834
+   },
+   "highest": {
+    "median_days": 1.645,
+    "p90_days": 11.01,
+    "closed_requests": 148737
+   }
+  },
+  "Rodents": {
+   "all": {
+    "median_days": 0.001,
+    "p90_days": 23.63,
+    "closed_requests": 208553
+   },
+   "lowest": {
+    "median_days": 0.001,
+    "p90_days": 19.81,
+    "closed_requests": 76219
+   },
+   "middle": {
+    "median_days": 0.001,
+    "p90_days": 29.14,
+    "closed_requests": 59650
+   },
+   "highest": {
+    "median_days": 0.001,
+    "p90_days": 22.58,
+    "closed_requests": 72097
+   }
+  },
+  "Water system": {
+   "all": {
+    "median_days": 0.221,
+    "p90_days": 8.72,
+    "closed_requests": 338070
+   },
+   "lowest": {
+    "median_days": 0.192,
+    "p90_days": 7.69,
+    "closed_requests": 124548
+   },
+   "middle": {
+    "median_days": 0.232,
+    "p90_days": 9.85,
+    "closed_requests": 99919
+   },
+   "highest": {
+    "median_days": 0.239,
+    "p90_days": 8.85,
+    "closed_requests": 111740
+   }
+  }
+ }
+}

@@ -92,7 +92,8 @@ app.layout = html.Div(className="app", children=[
     html.Details(className="how", children=[
         html.Summary("How to read this dashboard"),
         html.Ul([
-            html.Li("Raw count maps mostly show where people live (the choropleth trap). Rate per 100k divides by population; "
+            html.Li("Raw counts ignore how many people live in each tract (the choropleth trap). Census tracts are drawn to similar sizes, so the "
+                    "distortion is milder than on county maps, but counts and rates still pick different hot spots. Rate per 100k divides by population; "
                     "Bayesian surprise also shrinks small-tract noise and shows how far each tract departs from what its population predicts."),
             html.Li("Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower). "
                     "Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them."),

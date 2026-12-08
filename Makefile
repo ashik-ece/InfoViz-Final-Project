@@ -9,6 +9,7 @@ data:            # download (about 35 min, ~800 MB raw) and rebuild data/process
 	$(PY) -m src.fetch_tracts_acs
 	$(PY) -m src.fetch_hpd
 	$(PY) -m src.fetch_311
+	$(PY) -m src.fetch_streets
 	$(PY) -m src.build_dataset
 	$(PY) -m src.export_static
 
