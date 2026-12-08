@@ -70,3 +70,25 @@ def test_selection_outside_the_view_falls_back_to_the_whole_view(store):
     assert (store.selection_mask([elsewhere], "061") == manhattan).all()
     inside = int(np.where(manhattan)[0][0])
     assert store.selection_mask([inside, elsewhere], "061").sum() == 1
+
+
+def test_neighbourhood_menu_selects_exactly_its_tracts(store):
+    options = store.neighbourhoods(None)
+    covered = [i for o in options for i in store.neighbourhood_tracts(o["value"])]
+    assert sorted(covered) == sorted(store.mapped.nonzero()[0])          # every mapped tract, each exactly once
+    boro, name = options[0]["value"].split("|", 1)
+    tracts = store.tracts.iloc[store.neighbourhood_tracts(options[0]["value"])]
+    assert set(tracts.boro) == {boro} and set(tracts.nta) == {name}
+    assert all(o["value"].startswith("Queens|") for o in store.neighbourhoods("081"))
+
+
+def test_brush_and_neighbourhood_menu_replace_each_other(store):
+    from app import resolve_selection
+
+    brush = {"points": [{"customdata": 3}, {"customdata": 1}, {"customdata": 3}, {}]}
+    key = store.neighbourhoods(None)[0]["value"]
+    assert resolve_selection("f-nta", brush, key) == (store.neighbourhood_tracts(key), key)       # the name wins over an old brush
+    assert resolve_selection("map", brush, key) == ([1, 3], None)                                 # a new brush empties the box
+    for trigger in ("clear", "f-boro"):
+        assert resolve_selection(trigger, brush, key) == (None, None)
+    assert resolve_selection("f-nta", brush, None) == (None, None)

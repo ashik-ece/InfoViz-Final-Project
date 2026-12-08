@@ -32,7 +32,7 @@ Preview it locally with `make serve-site`. Each push to `main` that changes `sit
 
 ## Using it
 1. **Filter bar:** complaint type, years (2019-2024), borough, **layer** (Propensity, Burden, Response, Complaints vs violations) and **map encoding** (Bayesian surprise, rate per 100k, raw count).
-2. **Brush the map** (box or lasso tool in the plot toolbar, or click tracts): the calendar (B), the six small multiples (C), the response-time ECDFs (D), the insight panel and the data table all switch to the selected tracts. "Clear selection" resets.
+2. **Brush the map** (box or lasso tool in the plot toolbar, or click tracts), or type a name into **Find a neighbourhood**: the calendar (B), the six small multiples (C), the response-time ECDFs (D), the insight panel and the data table all switch to the selected tracts. "Clear selection" resets.
 3. **Compare encodings:** switch *Raw count -> Rate -> Surprise* on the same complaint type and watch the hot spots move.
 4. The **insight panel** writes the numbers in words (rate vs city, median and 90th-percentile response gap by income third, data caveats). The **data table** (export CSV) repeats the map values, so nothing depends on colour or hover alone.
 
@@ -81,7 +81,7 @@ abstract/                Phase A abstract (LaTeX)
 ## Tests and checks
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q            # 40 tests (the JS checks need Node.js)
+python -m pytest -q            # 42 tests (the JS checks need Node.js)
 python check_accessibility.py  # palette contrast, greyscale and CVD simulation
 ```
 

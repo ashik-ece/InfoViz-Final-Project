@@ -188,6 +188,17 @@ class Store:
         return LayerResult(scope, -1, 1, True, "", [], [], f"{COMPLAINT_TYPES[ctype]['short']}: layer unavailable", msg)
 
     # ---- selection-driven views ------------------------------------------------------------------------------
+    def neighbourhoods(self, borough: str | None) -> list[dict]:
+        """Dropdown options for the neighbourhoods (NTAs) with mapped tracts, by name; some names occur in two boroughs."""
+        t = self.tracts[self.scope_mask(borough)]
+        pairs = t[["nta", "boro"]].drop_duplicates().sort_values(["nta", "boro"])
+        return [{"label": f"{nta} · {boro}", "value": f"{boro}|{nta}"} for nta, boro in pairs.itertuples(index=False)]
+
+    def neighbourhood_tracts(self, key: str) -> list[int]:
+        boro, nta = key.split("|", 1)
+        t = self.tracts
+        return np.flatnonzero(self.mapped & (t.boro == boro).to_numpy() & (t.nta == nta).to_numpy()).tolist()
+
     def selection_mask(self, selected: list[int] | None, borough: str | None) -> np.ndarray:
         scope = self.scope_mask(borough)
         if not selected:
