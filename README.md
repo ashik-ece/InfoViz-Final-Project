@@ -70,6 +70,7 @@ tests/                   pytest: statistics, cleaning rules, data-layer invarian
 check_accessibility.py   colour-vision / contrast report -> docs/accessibility.md
 docs/design.md           channel table, design decisions, data-cleaning log
 docs/related_work.md     literature and tool survey
+docs/performance.md      timings (python -m src.benchmark reruns the server side)
 docs/screenshots/        screenshots of the dashboard states
 abstract/                Phase A abstract (LaTeX)
 ```
