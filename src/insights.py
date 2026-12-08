@@ -19,6 +19,18 @@ def _fmt_days(d: float) -> str:
     return f"{d:.1f} days"
 
 
+def denominator_check(store, n: np.ndarray, scope: np.ndarray, where: str) -> str:
+    """Street conditions scale with streets as much as with people, so compare income thirds on both denominators."""
+    low, high = scope & (store.tier == 0), scope & (store.tier == 2)
+    totals = [(n[m].sum(), store.pop[m].sum(), store.street_km[m].sum()) for m in (low, high)]
+    if any(min(t) <= 0 for t in totals):
+        return ""
+    (n_lo, pop_lo, km_lo), (n_hi, pop_hi, km_hi) = totals
+    return (f"Denominator check ({where}): the highest-income third of tracts files {(n_hi / pop_hi) / (n_lo / pop_lo):.2f}× "
+            f"as many requests per resident as the lowest third, and {(n_hi / km_hi) / (n_lo / km_lo):.2f}× per km of street. "
+            f"It has {(km_hi / pop_hi) / (km_lo / pop_lo):.2f}× as much street per resident.")
+
+
 def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res, curves, rates_per_100k) -> list[str]:
     short = COMPLAINT_TYPES[ctype]["short"].lower()
     years = y1 - y0 + 1
@@ -35,6 +47,11 @@ def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res, curves, r
     scope = f"The {n_tr} selected tracts" if has_sel else f"All {n_tr} mapped tracts in {where}"
     lines.append(f"{scope} ({pop:,.0f} residents) filed {n:,} {short} requests in {span}: "
                  f"{rate:,.0f} per 100k residents per year, {rate / city_rate:.2f}× the citywide rate ({city_rate:,.0f}).")
+
+    if ctype == "Street Condition":
+        line = denominator_check(store, agg.n.to_numpy(), store.scope_mask(borough), where)
+        if line:
+            lines.append(line)
 
     lo, hi = curves[0], curves[2]
     if len(lo) >= 30 and len(hi) >= 30:

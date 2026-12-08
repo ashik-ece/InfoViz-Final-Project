@@ -57,6 +57,8 @@ class Store:
         self.tier = tr.income_tier.to_numpy()
         self.boro_code = tr.boro_code.to_numpy()
         self.quality = json.loads((PROCESSED / "quality_report.json").read_text())
+        streets = pd.read_csv(PROCESSED / "tract_streets.csv", dtype={"geoid": str}).set_index("geoid")
+        self.street_km = streets.street_km.reindex(tr.geoid).to_numpy()
 
     # ---- slicing helpers -------------------------------------------------------------------------------------
     def _slice(self, ctype: str, y0: int, y1: int):
@@ -149,8 +151,8 @@ class Store:
                 zmax = float(np.nanpercentile(obs[m_city], 97))
                 res = dict(zmin=0, zmax=zmax, diverging=False, colorbar_title=f"{what}<br>(total)",
                            tickvals=[0, zmax], ticktext=["0", f"{zmax:,.0f}+"],
-                           headline=f"{title}: raw counts (mostly shows where people live)",
-                           note="Raw counts mostly track population: the choropleth trap.")
+                           headline=f"{title}: raw counts (not adjusted for population)",
+                           note="Raw counts ignore how many people live in each tract; compare with rate or surprise.")
             elif encoding == "rate":
                 df["z"] = rate
                 zmax = float(np.nanpercentile(rate[m_city], 97))
