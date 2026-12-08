@@ -8,7 +8,7 @@ NYU Tandon, CS-GY 6313 Information Visualization, final project (Ashik M John).
 A Python / Plotly Dash dashboard with four linked views. A raw count of 311 requests is a poor guide to where problems are; this tool
 shows **what residents report** relative to population, **what inspectors confirmed** (HPD violations) and **how fast agencies respond**.
 
-![dashboard](docs/screenshots/04_need_gap_heat_full_dashboard.jpg)
+![dashboard](docs/screenshots/04_heat_complaints_vs_violations_full_dashboard.jpg)
 
 ## Run it (about 2 minutes, no download needed)
 `data/processed/` is committed, so the app runs straight after installing dependencies.
