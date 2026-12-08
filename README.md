@@ -61,6 +61,7 @@ src/build_dataset.py     cleaning, tract assignment, aggregation, quality_report
 src/stats.py             Poisson-Gamma smoothing and Bayesian surprise
 src/check_need_proxy.py  how often a heat violation follows a 311 request at the same lot
 src/findings.py          every number quoted about the data -> data/processed/findings.json
+src/report_figures.py    static result figures -> docs/figures/
 src/data.py              query layer (map layers, selection-driven views)
 src/export_static.py     aggregates for the static site -> site/data/
 site/                    static GitHub Pages version (index.html, js/app.js, js/stats.js, vendored plotly.js)
