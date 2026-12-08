@@ -1,7 +1,7 @@
 # Convenience targets (plain python also works; see README)
 PY ?= .venv/bin/python
 
-.PHONY: setup data run test check site serve-site study study-results
+.PHONY: setup data analysis run test check site serve-site study study-results
 setup:
 	uv venv --python 3.12 .venv && uv pip install --python $(PY) -r requirements-dev.txt
 
@@ -12,6 +12,11 @@ data:            # download (about 35 min, ~800 MB raw) and rebuild data/process
 	$(PY) -m src.fetch_streets
 	$(PY) -m src.build_dataset
 	$(PY) -m src.export_static
+
+analysis:        # violation-matching check (downloads once), quoted findings, result figures
+	$(PY) -m src.check_need_proxy
+	$(PY) -m src.findings
+	$(PY) -m src.report_figures
 
 run:
 	$(PY) app.py
