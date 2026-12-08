@@ -82,18 +82,18 @@ def calendar_figure(daily: np.ndarray, y0: int, y1: int, title_type: str) -> go.
     fig = make_subplots(rows=len(years), cols=1, shared_xaxes=False, vertical_spacing=0.035 if len(years) > 3 else 0.06)
     for r, y in enumerate(years, 1):
         dates = pd.date_range(f"{y}-01-01", f"{y}-12-31")
-        jan1_wd = dates[0].weekday()
-        wk = (dates.dayofyear - 1 + jan1_wd) // 7
+        jan1_wd = dates[0].day_of_week
+        wk = (dates.day_of_year - 1 + jan1_wd) // 7
         z = np.full((7, 54), np.nan)
         txt = np.full((7, 54), "", dtype=object)
         vals = daily[(dates - EPOCH).days]
-        z[dates.weekday, wk] = vals
-        txt[dates.weekday, wk] = [f"{d:%a %d %b %Y}: {int(v):,} requests" for d, v in zip(dates, vals)]
+        z[dates.day_of_week, wk] = vals
+        txt[dates.day_of_week, wk] = [f"{d:%a %d %b %Y}: {int(v):,} requests" for d, v in zip(dates, vals)]
         fig.add_trace(go.Heatmap(z=z, text=txt, hovertemplate="%{text}<extra></extra>", zmin=0, zmax=zmax,
                                  colorscale=P.SEQUENTIAL, xgap=1, ygap=1, showscale=(r == 1),
                                  colorbar=dict(title=dict(text="Requests<br>per day", font=dict(size=11)), thickness=10, len=0.9,
                                                tickfont=dict(size=10), outlinewidth=0)), row=r, col=1)
-        month_starts = [(pd.Timestamp(f"{y}-{m:02d}-01").dayofyear - 1 + jan1_wd) // 7 for m in range(1, 13)]
+        month_starts = [(pd.Timestamp(f"{y}-{m:02d}-01").day_of_year - 1 + jan1_wd) // 7 for m in range(1, 13)]
         fig.update_xaxes(tickvals=month_starts if r == len(years) else [], ticktext=list("JFMAMJJASOND") if r == len(years) else [],
                          showgrid=False, zeroline=False, row=r, col=1, tickfont=dict(size=10))
         fig.update_yaxes(autorange="reversed", tickvals=[0, 2, 4], ticktext=["Mon", "Wed", "Fri"], showgrid=False, zeroline=False,

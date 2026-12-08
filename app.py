@@ -129,7 +129,7 @@ def update(ctype, years, boro, layer, enc, selected, clears):
     res = store.layer(ctype, y0, y1, layer, enc, borough)
     scope = store.scope_mask(borough)
     sel_mask = store.selection_mask(selected, borough)
-    has_sel = bool(selected) and sel_mask.sum() > 0
+    has_sel = bool(selected) and bool(scope[selected].any())
     fig_map = figures.map_figure(res, list(np.where(sel_mask)[0]) if has_sel else None, store.tracts, uirev=f"{boro}-{clears}")
 
     daily = store.daily_counts(ctype, y0, y1, sel_mask)

@@ -187,7 +187,7 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
 }
 
 function selectionMask(sel, scope) {
-  if (!sel || !sel.size) return scope;
+  if (!sel || ![...sel].some((i) => scope[i])) return scope;      // nothing selected in view means the whole view
   return Uint8Array.from(scope, (s, i) => (s && sel.has(i) ? 1 : 0));
 }
 
@@ -544,7 +544,7 @@ async function render() {
   if (token !== renderToken) return;           // a newer render started while data was loading
   const scope = scopeMask(boro);
   const selMask = selectionMask(state.sel, scope);
-  const hasSel = !!state.sel && sum(selMask) > 0;
+  const hasSel = !!state.sel && [...state.sel].some((i) => scope[i]);
   const selSet = hasSel ? new Set(state.sel) : null;
   const short = S.short[ctype];
 
