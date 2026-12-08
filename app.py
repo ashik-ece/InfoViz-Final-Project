@@ -24,8 +24,8 @@ store = get_store()
 app = Dash(__name__, title="311 Equity Lens")
 server = app.server
 
-LAYERS = [("propensity", "Propensity (what residents report)"), ("burden", "Burden (verified need, heat only)"),
-          ("response", "Response (time to close)"), ("gap", "Need gap (heat only)")]
+LAYERS = [("propensity", "Propensity (what residents report)"), ("burden", "Burden (HPD violations, heat only)"),
+          ("response", "Response (time to close)"), ("gap", "Complaints vs violations (heat only)")]
 ENCODINGS = [("surprise", "Bayesian surprise"), ("rate", "Rate per 100k"), ("count", "Raw count")]
 
 app.layout = html.Div(className="app", children=[
@@ -94,9 +94,11 @@ app.layout = html.Div(className="app", children=[
         html.Ul([
             html.Li("Raw count maps mostly show where people live (the choropleth trap). Rate per 100k divides by population; "
                     "Bayesian surprise also shrinks small-tract noise and shows how far each tract departs from what its population predicts."),
-            html.Li("Purple = fewer than expected (under-reported or faster), light grey = as expected, orange = more than expected (over-reported or slower)."),
-            html.Li("Burden uses HPD heat / hot-water violations: a violation exists only after an inspector verified the problem, so it measures need without relying on a resident calling 311. "
-                    "The need-gap layer compares complaints with that verified need."),
+            html.Li("Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower). "
+                    "Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them."),
+            html.Li("Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these "
+                    "violations follow a 311 heat request at the same lot within 14 days. Violations are therefore not an independent measure of need, and the "
+                    "complaints-vs-violations layer shows where complaints lead to a violation more or less often than average."),
             html.Li("Response time is closed minus created date, closures within one year only. Agencies close requests differently (police arrival, work order, auto-close), so compare tracts within one complaint type."),
         ]),
     ]),

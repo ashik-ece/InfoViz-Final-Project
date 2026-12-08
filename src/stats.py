@@ -2,7 +2,7 @@
 
 Model (per tract i, one complaint type, selected years):
     O_i ~ Poisson(theta_i * E_i),   theta_i ~ Gamma(alpha, alpha)     (prior mean 1 = "exactly as expected")
-E_i is the expected count under the null model (population share for propensity/burden, verified-need share
+E_i is the expected count under the null model (population share for propensity/burden, violation share
 for the heat/hot-water "gap" layer).  The posterior is Gamma(alpha + O_i, alpha + E_i).
 * theta_hat  = posterior mean of the rate ratio (shrunk toward 1 for small tracts)
 * surprise   = KL(posterior || prior) in bits, i.e. Bayesian surprise (Itti & Baldi 2009) as used for thematic maps

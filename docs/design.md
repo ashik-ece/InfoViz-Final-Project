@@ -14,15 +14,16 @@
 | Complaint type, years, borough, layer, encoding | controls | dropdown, slider, radio | text | filter bar on top (Shneiderman: filter first) |
 
 ## Decisions that differ from the abstract sketch
-1. **Income tiers in view D use blues, not PuOr.** The map's purple/orange already means "fewer/more than expected"; reusing it for "lower/higher income" would imply under/over-reporting. Tiers are lightness-ordered blues with dash style (all >= 3:1 contrast on white).
+1. **Income tiers in view D use blues, not PuOr.** The map's purple/orange already means "fewer/more than expected"; reusing it for "lower/higher income" would mix two meanings on one hue. Tiers are lightness-ordered blues with dash style (all >= 3:1 contrast on white).
 2. **Five agencies, not six.** Illegal parking and residential noise are both NYPD. DSNY types were dropped because 311 renamed them in 2020 (see `src/config.py`), which would create a false break in 2019-2024.
-3. **Burden / need gap exist for heat and hot water only.** HPD violations are the only independent need proxy available for these six types; the other types show a clear "not available" message on the map instead of an empty layer.
-4. **Fourth layer "Need gap"** (complaints vs verified need) was added next to Propensity / Burden / Response because it is where reporting and need disagree directly.
+3. **Burden and the complaints-vs-violations layer exist for heat and hot water only.** HPD violations are the only inspection record available for these six types; the other types show a clear "not available" message on the map instead of an empty layer.
+4. **Fourth layer "Complaints vs violations"** was added next to Propensity / Burden / Response. It shows where complaints lead to a confirmed violation more or less often than average.
+   The violations are **not an independent measure of need**: 90.5% of heat and hot-water violations (2019-2024) had a 311 heat request at the same tax lot in the 14 days up to the inspection, against 25.5% in the same window a year earlier (`python -m src.check_need_proxy`). A building whose tenants never call is unlikely to be inspected, so no layer here can measure silent under-reporting.
 5. **Selection by centroid points.** Plotly cannot box-select filled polygons reliably, so invisible centroid markers carry the box / lasso / click selection; selected tracts are outlined and the rest dimmed.
 6. **Default view is Street condition**, the clearest case of reporting propensity diverging from population (reported far more per capita in higher-income tracts).
 
 ## Statistics
-Empirical-Bayes Poisson-Gamma model per tract; surprise = KL(posterior || prior) in bits signed by direction (`src/stats.py`, unit-tested). Expected counts come from population share (propensity, burden) or from verified-need share (need gap). The Gamma shape is estimated by method of moments.
+Empirical-Bayes Poisson-Gamma model per tract; surprise = KL(posterior || prior) in bits signed by direction (`src/stats.py`, unit-tested). Expected counts come from population share (propensity, burden) or from the share of violations (complaints vs violations). The Gamma shape is estimated by method of moments.
 
 ## Data cleaning (all counted in `data/processed/quality_report.json`)
 * 2019 lives in a different NYC Open Data dataset (76ig-c548) than 2020+ (erm2-nwe9); both are downloaded.

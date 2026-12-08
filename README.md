@@ -35,7 +35,7 @@ Preview it locally with `make serve-site`. Each push to `main` that changes `sit
 3. **Compare encodings:** switch *Raw count -> Rate -> Surprise* on the same complaint type to see the choropleth trap disappear.
 4. The **insight panel** writes the numbers in words (rate vs city, median and 90th-percentile response gap by income third, data caveats). The **data table** (export CSV) repeats the map values, so nothing depends on colour or hover alone.
 
-Example: *Street condition, Propensity, Bayesian surprise*: Staten Island and eastern Queens are orange (over-reported), the Bronx and central Brooklyn purple (under-reported). Complaints per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest. *Heat / hot water* shows the opposite sign, and the Need-gap layer compares complaints with verified HPD violations.
+Example: *Street condition, Propensity, Bayesian surprise*: Staten Island and eastern Queens are orange (more requests than population predicts), the Bronx and central Brooklyn purple (fewer). Complaints per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest. *Heat / hot water* shows the opposite sign, and a further layer compares heat complaints with HPD violations.
 
 ## User study
 A timed, browser-only study compares the raw-count, rate and surprise maps (error rate and time), then runs three
@@ -58,6 +58,7 @@ src/config.py            complaint types, years, thresholds
 src/fetch_*.py           downloaders (resumable)
 src/build_dataset.py     cleaning, tract assignment, aggregation, quality_report.json
 src/stats.py             Poisson-Gamma smoothing and Bayesian surprise
+src/check_need_proxy.py  how often a heat violation follows a 311 request at the same lot
 src/data.py              query layer (map layers, selection-driven views)
 src/export_static.py     aggregates for the static site -> site/data/
 site/                    static GitHub Pages version (index.html, js/app.js, js/stats.js, vendored plotly.js)
@@ -72,7 +73,7 @@ abstract/                Phase A abstract (LaTeX)
 
 ## Tests and checks
 ```bash
-python -m pytest -q            # 35 tests (the JS checks need Node.js)
+python -m pytest -q            # 36 tests (the JS checks need Node.js)
 python check_accessibility.py  # palette contrast, greyscale and CVD simulation
 ```
 
@@ -86,4 +87,4 @@ Surprise map after M. Correll and J. Heer, "Surprise! Bayesian weighting for de-
 Reporting-propensity background: C. E. Kontokosta, B. Hong, K. Korsberg, "Equity in 311 reporting," arXiv:1710.02452, 2017.
 
 ## Limitations
-Descriptive, not causal. Income terciles are tract-level (ecological). Response time is closed minus created and agencies close requests differently, so compare within a complaint type. Some requests lack coordinates (street conditions: 6% in 2019, 29% in 2024). A default-location artifact in residential noise was removed (see `docs/design.md`). Burden and need gap exist for heat / hot water only.
+Descriptive, not causal. Income terciles are tract-level (ecological). Response time is closed minus created and agencies close requests differently, so compare within a complaint type. Some requests lack coordinates (street conditions: 6% in 2019, 29% in 2024). A default-location artifact in residential noise was removed (see `docs/design.md`). Burden and complaints-vs-violations exist for heat / hot water only, and violations mostly follow complaints, so they are not an independent measure of need.

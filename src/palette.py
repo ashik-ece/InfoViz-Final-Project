@@ -1,7 +1,7 @@
 """Colour palettes (all ColorBrewer, colour-vision-deficiency safe) and helpers.
 
-Diverging PuOr, 5 classes:  purple = fewer than expected (under-reported / faster), neutral = as expected,
-orange = more than expected (over-reported / slower).  Sequential Purples for absolute counts and rates.
+Diverging PuOr, 5 classes:  purple = fewer than expected (or faster), neutral = as expected,
+orange = more than expected (or slower).  Sequential Purples for absolute counts and rates.
 Income tiers use a lightness ramp (ordered data -> lightness, not hue) so they never reuse the map's diverging hues.
 """
 PU_UNDER = "#5E3C99"    # darkest purple

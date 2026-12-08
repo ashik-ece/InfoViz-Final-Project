@@ -18,8 +18,8 @@ const FONT = { family: "Inter, 'Helvetica Neue', Arial, sans-serif", size: 12, c
 const OPACITY = [0.35, 0.65, 1.0];
 const HEAT = "HEAT/HOT WATER";
 const MIN_EXPECTED_FADED = 10, MIN_EXPECTED_FULL = 30, MIN_RESP_FADED = 20, MIN_RESP_FULL = 60;
-const LAYERS = [["propensity", "Propensity (what residents report)"], ["burden", "Burden (verified need, heat only)"],
-  ["response", "Response (time to close)"], ["gap", "Need gap (heat only)"]];
+const LAYERS = [["propensity", "Propensity (what residents report)"], ["burden", "Burden (HPD violations, heat only)"],
+  ["response", "Response (time to close)"], ["gap", "Complaints vs violations (heat only)"]];
 const ENCODINGS = [["surprise", "Bayesian surprise"], ["rate", "Rate per 100k"], ["count", "Raw count"]];
 const PLOT_CFG = { displaylogo: false, responsive: true };
 
@@ -137,12 +137,12 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
   } else {
     let obs, exp, rate, what;
     if (lay === "burden") {
-      if (ctype !== HEAT) return unavailable("No independent need proxy exists for this complaint type. Burden is available for heat / hot water (HPD violations).");
+      if (ctype !== HEAT) return unavailable("There is no violation record for this complaint type. Burden is available for heat / hot water (HPD violations).");
       const V = sum(agg.viol, city);
       obs = agg.viol; exp = Float64Array.from(pop, (p) => V * p / P); what = "HPD violations";
       rate = Float64Array.from(agg.viol, (v, i) => (pop[i] > 0 ? v / pop[i] / years * 1e5 : NaN));
     } else if (lay === "gap") {
-      if (ctype !== HEAT) return unavailable("The need-gap layer needs an independent need proxy; it is available for heat / hot water only.");
+      if (ctype !== HEAT) return unavailable("Complaints can be compared with violations for heat / hot water only.");
       const V = sum(agg.viol, city), M = sum(city);
       obs = agg.n; exp = Float64Array.from(agg.viol, (v) => N * (v + 0.5) / (V + 0.5 * M)); what = "311 complaints";
       rate = Float64Array.from(agg.n, (n, i) => n / (agg.viol[i] + 0.5));
@@ -172,12 +172,14 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
       let c = percentile(pick(pg.surprise, city).map(Math.abs), 95);
       c = Math.max(Math.round(c * 10) / 10, 0.5);
       for (let i = 0; i < T; i++) z[i] = Math.max(-c, Math.min(c, pg.surprise[i]));
-      const burden = lay === "burden";
+      const [low, high] = { propensity: ["fewer requests", "more requests"], burden: ["fewer violations", "more violations"],
+        gap: ["fewer per violation", "more per violation"] }[lay];
       res = { zmin: -c, zmax: c, diverging: true, colorbarTitle: "Bayesian surprise (bits, signed)", tickvals: [-c, 0, c],
-        ticktext: [burden ? "fewer" : "under-reported", "as expected", burden ? "more" : "over-reported"],
+        ticktext: [low, "as expected", high],
         headline: { propensity: `${title}: surprise vs population-expected requests`,
-          burden: "Heat / hot water: verified need (HPD violations) vs population", gap: "Heat / hot water: complaints vs verified need" }[lay],
-        note: `Scale clipped at ±${c} bits. Faded tracts have few expected events, so the colour is noisy.` };
+          burden: "Heat / hot water: HPD violations vs population", gap: "Heat / hot water: complaints vs HPD violations" }[lay],
+        note: `Scale clipped at ±${c} bits. Faded tracts have few expected events, so the colour is noisy.`
+          + (lay === "propensity" ? "" : " Most violations follow a 311 complaint, so tenants who never call are largely missing here too.") };
     }
   }
   return { z, cert, detail, ...res };
