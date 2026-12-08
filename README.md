@@ -37,6 +37,11 @@ Preview it locally with `make serve-site`. Each push to `main` that changes `sit
 
 Example: *Street condition, Propensity, Bayesian surprise*: Staten Island and eastern Queens are orange (over-reported), the Bronx and central Brooklyn purple (under-reported). Complaints per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest. *Heat / hot water* shows the opposite sign, and the Need-gap layer compares complaints with verified HPD violations.
 
+## User study
+A timed, browser-only study compares the raw-count, rate and surprise maps (error rate and time), then runs three
+dashboard tasks and the System Usability Scale: `site/study/`. Design and procedure are in `study/protocol.md`;
+`python -m study.analyze` scores the returned files.
+
 ## Rebuild the data from scratch (about 40 min, ~800 MB raw)
 ```bash
 python -m src.fetch_tracts_acs     # 2020 tract boundaries (NYC Open Data) + ACS 5-year demographics (Census Reporter API)
@@ -57,7 +62,8 @@ src/data.py              query layer (map layers, selection-driven views)
 src/export_static.py     aggregates for the static site -> site/data/
 site/                    static GitHub Pages version (index.html, js/app.js, js/stats.js, vendored plotly.js)
 src/figures.py           Plotly figures; src/insights.py auto-generated text; src/palette.py colours
-tests/                   pytest: statistics, cleaning rules, data-layer invariants
+study/                   user study: protocol, stimulus builder, answer key, analysis
+tests/                   pytest: statistics, cleaning rules, data-layer invariants, study material
 check_accessibility.py   colour-vision / contrast report -> docs/accessibility.md
 docs/design.md           channel table, design decisions, data-cleaning log
 docs/screenshots/        screenshots of the dashboard states
@@ -66,7 +72,7 @@ abstract/                Phase A abstract (LaTeX)
 
 ## Tests and checks
 ```bash
-python -m pytest -q            # 27 tests (the JS checks need Node.js)
+python -m pytest -q            # 35 tests (the JS checks need Node.js)
 python check_accessibility.py  # palette contrast, greyscale and CVD simulation
 ```
 

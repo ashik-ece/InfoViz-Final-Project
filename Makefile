@@ -1,7 +1,7 @@
 # Convenience targets (plain python also works; see README)
 PY ?= .venv/bin/python
 
-.PHONY: setup data run test check site serve-site
+.PHONY: setup data run test check site serve-site study study-results
 setup:
 	uv venv --python 3.12 .venv && uv pip install --python $(PY) -r requirements-dev.txt
 
@@ -26,3 +26,9 @@ site:            # re-export the aggregates behind the static GitHub Pages versi
 
 serve-site:      # preview the static version at http://127.0.0.1:8765
 	$(PY) -m http.server 8765 --bind 127.0.0.1 --directory site
+
+study:           # rebuild the user-study stimuli and answer key
+	$(PY) -m study.build
+
+study-results:   # score the result files in study/results/
+	$(PY) -m study.analyze

@@ -20,3 +20,6 @@ data/raw/
 
 # course guidelines and compiled abstract PDFs stay local (LaTeX sources in abstract/ are tracked)
 *.pdf
+
+# user-study responses stay local; only aggregated numbers go into the report
+study/results/
