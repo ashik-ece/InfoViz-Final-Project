@@ -11,7 +11,7 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from src.config import BOROUGHS, COMPLAINT_TYPES, PROCESSED, YEARS
+from src.config import COMPLAINT_TYPES, PROCESSED, YEARS
 from src.stats import poisson_gamma
 
 TYPES = list(COMPLAINT_TYPES)
@@ -100,11 +100,9 @@ class Store:
                            "med": agg.med, "viol": agg.viol})
         city = df[m_city]
         N, P = city.n.sum(), city["pop"].sum()
-        city_rate = N / P / years * 1e5
         df["rate"] = df.n / df["pop"].where(df["pop"] > 0) / years * 1e5
         df["exp_pop"] = N * df["pop"] / P
         title = COMPLAINT_TYPES[ctype]["short"]
-        note = ""
 
         if layer == "response":
             city_med = float(np.nanmedian(self.resp[slice(*self._slice(ctype, y0, y1))]))

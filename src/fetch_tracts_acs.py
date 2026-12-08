@@ -7,8 +7,9 @@ Demographics: ACS 5-year estimates via the keyless Census Reporter API (same Cen
 Writes data/raw/tracts.geojson and data/raw/acs_tracts.csv.
 """
 import json
-import requests
+
 import pandas as pd
+import requests
 
 from src.config import BOROUGHS, RAW
 
