@@ -1,0 +1,104 @@
+{
+ "A-1": {
+  "answer": "Area B",
+  "count_cue": "agrees",
+  "kind": "compare"
+ },
+ "A-2": {
+  "answer": "Area A",
+  "count_cue": "agrees",
+  "kind": "compare"
+ },
+ "A-3": {
+  "answer": "Area A",
+  "count_cue": "misleads",
+  "kind": "compare"
+ },
+ "A-4": {
+  "answer": "Area B",
+  "count_cue": "misleads",
+  "kind": "compare"
+ },
+ "A-5": {
+  "answer": "Fewer than the city",
+  "count_cue": "misleads",
+  "kind": "vs_city"
+ },
+ "A-6": {
+  "answer": "Area D",
+  "count_cue": "agrees",
+  "kind": "best_of_four"
+ },
+ "B-1": {
+  "answer": "Area A",
+  "count_cue": "agrees",
+  "kind": "compare"
+ },
+ "B-2": {
+  "answer": "Area B",
+  "count_cue": "agrees",
+  "kind": "compare"
+ },
+ "B-3": {
+  "answer": "Area B",
+  "count_cue": "misleads",
+  "kind": "compare"
+ },
+ "B-4": {
+  "answer": "Area A",
+  "count_cue": "misleads",
+  "kind": "compare"
+ },
+ "B-5": {
+  "answer": "More than the city",
+  "count_cue": "misleads",
+  "kind": "vs_city"
+ },
+ "B-6": {
+  "answer": "Area A",
+  "count_cue": "agrees",
+  "kind": "best_of_four"
+ },
+ "C-1": {
+  "answer": "Area A",
+  "count_cue": "agrees",
+  "kind": "compare"
+ },
+ "C-2": {
+  "answer": "Area A",
+  "count_cue": "agrees",
+  "kind": "compare"
+ },
+ "C-3": {
+  "answer": "Area B",
+  "count_cue": "misleads",
+  "kind": "compare"
+ },
+ "C-4": {
+  "answer": "Area B",
+  "count_cue": "misleads",
+  "kind": "compare"
+ },
+ "C-5": {
+  "answer": "More than the city",
+  "count_cue": "misleads",
+  "kind": "vs_city"
+ },
+ "C-6": {
+  "answer": "Area B",
+  "count_cue": "agrees",
+  "kind": "best_of_four"
+ },
+ "D1": {
+  "answer": "January",
+  "kind": "dashboard"
+ },
+ "D2": {
+  "answer": "Illegal parking",
+  "kind": "dashboard"
+ },
+ "D3": {
+  "answer": "Bronx",
+  "kind": "dashboard"
+ }
+}
