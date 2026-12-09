@@ -128,7 +128,7 @@ def map_simulation():
     designs = {"Before: faded": [o * c + (1 - o) * rgb("#E6E6E6") for c, o in zip(colour, opacity)],
                "Now: grey + cross": [rgb(P.NO_DATA) if th else c for c, th in zip(colour, thin)]}
     centre = store.tracts.loc[t.idx]
-    fig, axes = plt.subplots(len(designs), len(VIEWS), figsize=(15, 6.6))
+    fig, axes = plt.subplots(len(designs), len(VIEWS), figsize=(13, 5.2))
     for i, (name, fills) in enumerate(designs.items()):
         for j, view in enumerate(VIEWS):
             ax = axes[i, j]
