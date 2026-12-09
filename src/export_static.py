@@ -79,14 +79,22 @@ def main() -> None:
         "geoid": tr.geoid.tolist(), "nta": tr.nta.tolist(), "boro": tr.boro.tolist(), "boro_code": tr.boro_code.tolist(),
         "pop": tr.population.fillna(0).round().astype(int).tolist(),
         "income": [None if pd.isna(v) else int(round(v)) for v in tr.median_income],
-        "tier": tr.income_tier.astype(int).tolist(), "mapped": tr.mapped.astype(int).tolist(),
+        "tier": tr.income_tier.astype(int).tolist(), "lang_tier": tr.lang_tier.astype(int).tolist(),
+        "mapped": tr.mapped.astype(int).tolist(),
         "lon": tr.lon.round(5).tolist(), "lat": tr.lat.round(5).tolist(),
         "street_km": pd.read_csv(PROCESSED / "tract_streets.csv", dtype={"geoid": str}).set_index("geoid")
                        .street_km.reindex(tr.geoid).round(3).tolist(),
     }
     (OUT / "tracts.json").write_text(json.dumps(tracts, separators=(",", ":")))
     quality = json.loads((PROCESSED / "quality_report.json").read_text())
+    found = json.loads((PROCESSED / "findings.json").read_text())["groups_against_the_median"]
+    check = json.loads((PROCESSED / "need_proxy_check.json").read_text())
     meta = {
+        "grouping_trust": {g: {"share_changing_third": found[g]["share_changing_third_in_a_redraw"],
+                               "types": {name: {"high_over_low": v["highest_over_lowest"], "range": v["highest_over_lowest_within_survey_error"]}
+                                         for name, v in found[g]["types"].items()}} for g in ("income", "language")},
+        "need_check": {"near": check["share_preceded_by_request"]["14"], "before": check["placebo_one_year_earlier"]["14"]},
+        "income_language_rank_correlation": found["rank_correlation_income_vs_limited_english"],
         "types": [{"key": k, **v} for k, v in COMPLAINT_TYPES.items()], "years": YEARS, "boroughs": BOROUGHS,
         "n_tracts": T, "n_days": int(N_DAYS), "bins": BINS, "edges": EDGES.tolist(),
         "requests_total": int(len(req)),

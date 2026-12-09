@@ -60,6 +60,7 @@ class Store:
         self.lang_tier = tr.lang_tier.to_numpy()
         self.boro_code = tr.boro_code.to_numpy()
         self.quality = json.loads((PROCESSED / "quality_report.json").read_text())
+        self.need_check = json.loads((PROCESSED / "need_proxy_check.json").read_text())
         streets = pd.read_csv(PROCESSED / "tract_streets.csv", dtype={"geoid": str}).set_index("geoid")
         self.street_km = streets.street_km.reindex(tr.geoid).to_numpy()
 

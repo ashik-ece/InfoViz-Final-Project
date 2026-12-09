@@ -4,6 +4,8 @@ from __future__ import annotations
 import numpy as np
 
 from src.config import BOROUGHS, COMPLAINT_TYPES
+from src.data import HEAT
+from src.groups import GROUPINGS
 
 
 def _q(v: np.ndarray, q: float) -> float:
@@ -20,6 +22,19 @@ def denominator_check(store, n: np.ndarray, scope: np.ndarray, where: str) -> st
     return (f"Streets matter too ({where}): the highest-income third of tracts files {(n_hi / pop_hi) / (n_lo / pop_lo):.2f}× "
             f"as many requests per resident as the lowest third, and {(n_hi / km_hi) / (n_lo / km_lo):.2f}× per km of street. "
             f"It has {(km_hi / pop_hi) / (km_lo / pop_lo):.2f}× as much street per resident.")
+
+
+def stand_in_note(ctype: str, check: dict) -> str:
+    """What stands in for "need" for this problem, and how far it can be trusted."""
+    if ctype == HEAT:
+        near, before = check["share_preceded_by_request"]["14"], check["placebo_one_year_earlier"]["14"]
+        return (f"Stand-in for need: HPD violations. {near:.1%} follow a 311 heat request at the same lot within 14 days, against "
+                f"{before:.1%} in the same window a year earlier, so they mostly confirm complaints and are not an independent measure.")
+    if ctype == "Street Condition":
+        return ("No independent measure of need exists for street conditions. Street length stands in as a second denominator, "
+                "because streets matter as much as residents (see the street line above).")
+    return ("No independent measure of need exists for this problem. The map compares requests with residents only, so it cannot say "
+            "whether a difference comes from conditions or from reporting.")
 
 
 def compare_words(observed: float, expected: float) -> str:
@@ -100,6 +115,7 @@ def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res) -> tuple[
                      f"({1 - first[1] / max(first[0], 1):.0%} missing in {y0}, {1 - last[1] / max(last[0], 1):.0%} in {y1}), so counts and trends are understated.")
     if layer_res.note:
         notes.append(layer_res.note)
+    notes.append(stand_in_note(ctype, store.need_check))
     return lines, notes
 
 
@@ -132,4 +148,37 @@ def response_lines(curves: dict, has_sel: bool) -> list[str]:
         s = curves["sel"]
         lines.append(f"Selected tracts: half within {duration(_q(s, .5))}, nine in ten within {duration(_q(s, .9))} "
                      f"({len(s):,} closed requests).")
+    return lines
+
+
+def _times(x: float) -> str:
+    return f"{x:.2f}×"
+
+
+def who_lines(rows: list[dict], grouping: str, ctype: str, unc: dict, ctypes: dict) -> list[str]:
+    """Plain-words answer to "who files more?" for one problem, then the spread across all six problems."""
+    g = GROUPINGS[grouping]
+    mine = {r["tier"]: r for r in rows if r["ctype"] == ctype}
+    short = ctypes[ctype]["short"].lower().replace("rodents", "rodent")
+
+    def part(r, who):
+        verdict = ", not clearly different from the typical tract" if round(r["lo"], 2) <= 1 <= round(r["hi"], 2) else ""
+        return f"{who} file {_times(r['ratio'])} ({_times(r['lo'])}–{_times(r['hi'])}{verdict})"
+
+    lines = [f"Requests per resident for {short}, compared with the typical tract: {part(mine[2], g['high_who'])}; "
+             f"{part(mine[0], g['low_who'])}."]
+    spread = {}
+    for r in rows:
+        spread.setdefault(r["ctype"], []).append(r["ratio"])
+    width = {c: max(v) / min(v) for c, v in spread.items()}
+    big, small = max(width, key=width.get), min(width, key=width.get)
+    name = lambda c: ctypes[c]["short"].lower()
+    lines.append(f"Across the six problems, the gap between the thirds is widest for {name(big)} ({width[big]:.1f}×) "
+                 f"and narrowest for {name(small)} ({width[small]:.1f}×).")
+    u = unc["types"][ctype]
+    low, high = min(u["high_over_low"], u["range_low"]), max(u["high_over_low"], u["range_high"])
+    lines.append(f"{g['estimate']} is a survey estimate with a margin of error. Redrawing every tract within it moves about "
+                 f"{unc['share_changing_third_mean']:.0%} of tracts to a neighbouring third. For {short} requests (2019–2024, whole city) "
+                 f"the top third's rate over the bottom third's is {u['high_over_low']:.2f}× as published and between "
+                 f"{low:.2f}× and {high:.2f}× across the redraws.")
     return lines

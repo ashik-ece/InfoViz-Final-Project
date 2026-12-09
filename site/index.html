@@ -76,6 +76,14 @@
           <p class="sub">Requests per 100k residents per month, identical axes in every panel.</p>
           <div id="sm" class="plot"></div>
         </div>
+        <div id="q-who" class="pane off">
+          <h2 id="who-title"></h2>
+          <p class="sub">Each mark is the median tract in one third of tracts, divided by the median tract in view (the typical tract). Bars are the likely range. Uses the problem, years and borough above.</p>
+          <div class="radio" id="f-group" role="radiogroup" aria-label="Grouping of tracts"></div>
+          <ul id="who-lines" class="answer"></ul>
+          <div id="who" class="plot"></div>
+          <p id="who-trust" class="trust"></p>
+        </div>
       </section>
     </div>
   </main>
@@ -101,6 +109,7 @@
         Raw count and per-resident maps use green because they have no “expected” midpoint.</li>
       <li>Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower).
         Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them.</li>
+      <li>The “Who files more?” tab splits tracts into thirds by income or by the share of households with limited English, and compares the median tract in each third with the typical tract. Bars are the likely range of that median. Both groupings come from survey estimates with margins of error, so the tab also says how many tracts could change third. The two groupings overlap (rank correlation −0.54), so neither explains a difference on its own.</li>
       <li>Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these
         violations follow a 311 heat request at the same lot within 14 days. Violations are therefore not an independent measure of need, and the
         complaints-vs-violations layer shows where complaints lead to a violation more or less often than average.</li>
