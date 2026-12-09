@@ -9,7 +9,7 @@ A slower machine will give slower numbers. The data is 6.1 million requests in 2
 
 | Measurement | Median | 95th percentile |
 |---|---|---|
-| Start-up, including reading all requests | 0.5 s | |
+| Start-up, including reading all requests | 0.4 s | |
 | One update, whole city | 154 ms | 198 ms |
 | One update, one borough | 118 ms | 154 ms |
 | One update, 200 tracts brushed | 130 ms | 164 ms |
