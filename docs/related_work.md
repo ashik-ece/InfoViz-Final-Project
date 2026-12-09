@@ -65,21 +65,43 @@ instead of assuming that surprise is better. In our data the two normalised maps
 highest tracts by rate and by surprise share 84 to 94 tracts depending on the complaint type, while the 100 highest by
 raw count share only 35 to 58 with the rate list.
 
+### Alternatives to surprise maps, and what each gives up
+
+| Approach | What it shows | Main limitation for this task |
+|---|---|---|
+| Rate choropleth | events per resident | small areas swing to the extremes [7] |
+| Shrunken rate or relative-risk map [8, 22] | a stabilised rate in familiar units | hides real extremes in small areas; evidence is invisible without a second encoding |
+| Probability map [23] | how unlikely a count is if the area were average | says nothing about the size of a difference; large populations dominate |
+| Funnel plot [24] | each rate against its population, with control limits | the clearest view of evidence, but loses geography |
+| Value-suppressing palette [13] | value and uncertainty in one colour | fewer readable values and a two-dimensional legend to learn |
+| Cartogram [25] | areas resized by population | distorts the shapes readers use to find their neighbourhood |
+| Local clustering, e.g. LISA [26] | clusters of similar neighbouring areas | depends on how neighbours are defined; many tests at once |
+| Spatial Bayesian model [27] | rates smoothed over neighbours | can blur real boundaries; too slow to refit on every filter in a browser |
+
+The surprise map has limits of its own, and our data show them. Surprise mixes the size of a difference with the
+amount of evidence for it, so it is not a rate: across the six types the rank correlation between surprise and rate is
+0.56 to 0.93, and the strength of surprise rises with a tract's expected count (rank correlation 0.39 to 0.72;
+`count_versus_population` in `data/processed/findings.json`). Two tracts with the same colour can therefore have quite
+different rates; and in all six types the 100 tracts with the highest surprise are more populous than the 100 with the
+highest rate, the pull that [11] observed in readers. It also depends on the chosen expectation (residents, not streets or buildings), ignores neighbouring
+tracts, and is measured in bits, which mean nothing to most readers. The dashboard answers only the last of these: it
+labels the scale in words, prints observed and expected counts, and keeps the rate and raw-count maps one click away.
+
 ## 4. Showing uncertainty
 
 MacEachren et al. [12] found that visual variables differ in how intuitively people read them as uncertainty, so the
 choice of channel matters. Correll, Moritz and Heer [13] propose value-suppressing uncertainty palettes, which give
-the colour scale fewer distinct values as uncertainty grows. We use a coarser version of the same idea: three opacity
-classes set by the expected count, so that tracts with little data fade toward the background. Opacity over a light
-background also shifts apparent lightness, which is a known cost of this choice, so the exact interval is repeated in
-the tooltip and data table.
+the colour scale fewer distinct values as uncertainty grows. We use the bluntest version of that idea: a tract with too
+little data gets no value colour at all, only grey with a cross. An earlier version faded such tracts instead, but a
+simulation of colour-vision deficiencies showed that faded colours land on other colours of the scale
+(`docs/accessibility.md`). Above the threshold the exact interval is given in the tooltip and data table.
 
 ## 5. Design foundations
 
 Position is read more accurately than colour [14], so quantities that need comparison (monthly rates, response-time
 distributions) are drawn as positions and colour is kept for the map and calendar. The diverging and sequential schemes
 come from ColorBrewer [15]. The page follows Shneiderman's overview, filter, details-on-demand order [16], and the
-four views are coordinated through brushing, as surveyed by Roberts [17]. The calendar layout follows the cluster and
+views are coordinated through brushing, as surveyed by Roberts [17]. The calendar layout follows the cluster and
 calendar view of van Wijk and van Selow [18], without the clustering. Usability is measured with the System Usability
 Scale [19].
 
@@ -89,7 +111,7 @@ Scale [19].
 |---|---|---|---|---|---|---|
 | NYC311 Service Request Map [20] | individual requests by place, category and date | not stated | not stated | not stated | not stated | not stated |
 | NYS Comptroller, NYC311 Monitoring Tool [21] | total requests per neighbourhood, with monthly trend and top-five table | no (map of totals) | none seen | none seen | none seen | none seen |
-| This project | rate, surprise or count per census tract | yes | opacity and 95% interval | ECDF by income third | yes | yes |
+| This project | surprise, rate or count per census tract | yes | grey and cross; 95% interval | gap and curves by income third | yes | yes |
 
 The entries for [20] come from its help page. Those for [21] describe the public neighbourhood view as seen on
 8 December 2026. The official tools answer "what is being requested, where, lately". They are not designed to ask
@@ -125,3 +147,9 @@ what each layer cannot show. It contributes no new statistical method.
 19. J. Brooke, "SUS: A 'quick and dirty' usability scale," in *Usability Evaluation in Industry*, P. W. Jordan et al., Eds. London: Taylor and Francis, 1996.
 20. City of New York, "NYC311 Service Request Map" (help article KA-01361). https://portal.311.nyc.gov/article/?kanumber=KA-01361
 21. Office of the New York State Comptroller, "NYC311 Monitoring Tool." https://www.osc.ny.gov/reports/osdc/nyc311-monitoring-tool
+22. R. J. Marshall, "Mapping disease and mortality rates using empirical Bayes estimators," *Applied Statistics*, vol. 40, no. 2, pp. 283-294, 1991.
+23. M. Choynowski, "Maps based on probabilities," *Journal of the American Statistical Association*, vol. 54, pp. 385-388, 1959.
+24. D. J. Spiegelhalter, "Funnel plots for comparing institutional performance," *Statistics in Medicine*, vol. 24, no. 8, pp. 1185-1202, 2005.
+25. M. T. Gastner and M. E. J. Newman, "Diffusion-based method for producing density-equalizing maps," *PNAS*, vol. 101, no. 20, pp. 7499-7504, 2004.
+26. L. Anselin, "Local indicators of spatial association: LISA," *Geographical Analysis*, vol. 27, no. 2, pp. 93-115, 1995.
+27. J. Besag, J. York and A. Mollié, "Bayesian image restoration, with two applications in spatial statistics," *Annals of the Institute of Statistical Mathematics*, vol. 43, pp. 1-20, 1991.
