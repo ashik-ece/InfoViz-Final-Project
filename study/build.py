@@ -4,7 +4,7 @@ Run: python -m study.build
 
 The study compares the three map encodings (raw count, rate per 100k, Bayesian surprise) on "per resident" questions.
 Areas are neighbourhoods (NTAs) drawn by a seeded random choice among all those that satisfy a rule on the data alone,
-never on how any encoding happens to look. Colours, scales and certainty fading come from the dashboard's data layer.
+never on how any encoding happens to look. Colours, scales and the treatment of thin data come from the dashboard's data layer.
 """
 from __future__ import annotations
 
@@ -32,8 +32,6 @@ COUNT_AGREES, COUNT_MISLEADS = 1.15, 0.87  # ratio of mean tract counts (higher-
 CITY_HIGH, CITY_LOW = 1.3, 0.77           # area rate / city rate
 TOP_MARGIN = 1.3                          # best of four / second best
 MIN_SEPARATION = 0.04                     # degrees between areas shown together, so outlines do not touch
-BASE_GREY = "#E6E6E6"
-OPACITY = {0: 0.35, 1: 0.65, 2: 1.0}
 MAP_WIDTH = 1000
 
 STIMULI = ROOT / "site" / "study" / "stimuli.json"
@@ -45,15 +43,14 @@ def _rgb(hexcolor: str) -> np.ndarray:
     return np.array([int(hexcolor[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
 
 
-def fill_colour(z: float, cert: int, zmin: float, zmax: float, scale: list) -> str:
-    """Colour of one tract as the dashboard paints it: scale colour, certainty opacity, over a grey base."""
-    if not np.isfinite(z):
-        return BASE_GREY
+def fill_colour(z: float, thin: bool, zmin: float, zmax: float, scale: list) -> str:
+    """Colour of one tract as the dashboard paints it: the scale colour, or grey when there is too little data."""
+    if thin or not np.isfinite(z):
+        return P.NO_DATA
     u = min(max((z - zmin) / (zmax - zmin), 0.0), 1.0)
     stops = [s for s, _ in scale]
     colour = np.array([np.interp(u, stops, [_rgb(c)[k] for _, c in scale]) for k in range(3)])
-    mixed = OPACITY[cert] * colour + (1 - OPACITY[cert]) * _rgb(BASE_GREY)
-    return "#" + "".join(f"{int(round(v)):02X}" for v in mixed)
+    return "#" + "".join(f"{int(round(v)):02X}" for v in colour)
 
 
 # ---- geometry ------------------------------------------------------------------------------------------------
@@ -286,7 +283,7 @@ def main() -> None:
             scale = P.DIVERGING if res.diverging else P.SEQUENTIAL
             table = res.table.set_index("geoid").loc[mapped.geoid]
             maps[f"{set_id}-{enc}"] = {
-                "fills": [fill_colour(z, c, res.zmin, res.zmax, scale) for z, c in zip(table.z, table.cert)],
+                "fills": [fill_colour(z, res.withhold_thin and c == 0, res.zmin, res.zmax, scale) for z, c in zip(table.z, table.cert)],
                 "title": res.colorbar_title.replace("<br>", " "),
                 "ticks": res.ticktext,
                 "gradient": [c for _, c in scale],

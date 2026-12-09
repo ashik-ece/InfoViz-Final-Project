@@ -19,7 +19,6 @@ from src.config import BOROUGHS, PROCESSED, ROOT
 from src.data import get_store
 
 OUT = ROOT / "docs" / "figures"
-OPACITY = {0: 0.35, 1: 0.65, 2: 1.0}
 GRID = "#E4E4E4"
 TIER_MARKERS = {0: "o", 1: "s", 2: "D"}
 MARK = P.TIER[1]["color"]
@@ -54,10 +53,8 @@ def encodings_maps(store) -> None:
         cmap = LinearSegmentedColormap.from_list(encoding, [(stop, colour) for stop, colour in scale])
         patches, colours = [], []
         for row in res.table.itertuples():
-            u = np.clip((row.z - res.zmin) / (res.zmax - res.zmin), 0, 1)
-            rgb = np.array(cmap(u)[:3])
-            alpha = OPACITY[row.cert]
-            colour = alpha * rgb + (1 - alpha) * 0.9          # certainty opacity over the grey base
+            thin = res.withhold_thin and row.cert == 0
+            colour = P.NO_DATA if thin else cmap(np.clip((row.z - res.zmin) / (res.zmax - res.zmin), 0, 1))[:3]
             for ring in shapes[row.geoid]:
                 patches.append(Polygon(ring, closed=True))
                 colours.append(colour)

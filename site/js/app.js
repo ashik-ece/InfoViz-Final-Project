@@ -7,7 +7,8 @@ const D = "data/";
 
 // ---- palette (src/palette.py) ------------------------------------------------------------------------------------
 const DIVERGING = [[0, "#5E3C99"], [0.25, "#B2ABD2"], [0.5, "#F7F7F7"], [0.75, "#FDB863"], [1, "#E66101"]];
-const SEQUENTIAL = [[0, "#F2F0F7"], [0.25, "#CBC9E2"], [0.5, "#9E9AC8"], [0.75, "#756BB1"], [1, "#54278F"]];
+const SEQUENTIAL = [[0, "#EDF8E9"], [0.25, "#BAE4B3"], [0.5, "#74C476"], [0.75, "#31A354"], [1, "#006D2C"]];
+const NO_DATA = "#BDBDBD", THIN_MARK = "#333333";
 const TIER = [
   { label: "Lowest-income third", color: "#4292C6", dash: "dot" },
   { label: "Middle-income third", color: "#2171B5", dash: "dash" },
@@ -15,7 +16,7 @@ const TIER = [
 ];
 const SELECTION = "#111111", CITY_GREY = "#8C8C8C", INK = "#1F1F1F", MUTED = "#595959";
 const FONT = { family: "Inter, 'Helvetica Neue', Arial, sans-serif", size: 12, color: INK };
-const OPACITY = [0.35, 0.65, 1.0];
+const DIMMED = 0.28;
 const HEAT = "HEAT/HOT WATER";
 const MIN_EXPECTED_FADED = 10, MIN_EXPECTED_FULL = 30, MIN_RESP_FADED = 20, MIN_RESP_FULL = 60;
 const LAYERS = [["propensity", "Propensity (what residents report)"], ["burden", "Burden (HPD violations, heat only)"],
@@ -137,7 +138,7 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
     }
     res = { zmin: -1, zmax: 1, diverging: true, colorbarTitle: "Median days to close vs city median", tickvals: [-1, 0, 1],
       ticktext: ["faster (≤½×)", "city median", "slower (≥2×)"], headline: `${title}: how long tracts wait`,
-      note: "Tracts with fewer than 20 closed requests are not coloured." };
+      note: "Tracts with fewer than 20 closed requests are grey with a cross." };
   } else {
     let obs, exp, rate, what;
     if (lay === "burden") {
@@ -165,7 +166,7 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
       const zmax = percentile(pick(obs, city), 97);
       z.set(obs);
       res = { zmin: 0, zmax, diverging: false, colorbarTitle: `${what} (total)`, tickvals: [0, zmax], ticktext: ["0", `${fmt(zmax)}+`],
-        headline: `${title}: raw counts (not adjusted for population)`, note: "Raw counts ignore how many people live in each tract; compare with rate or surprise." };
+        headline: `${title}: raw counts (not adjusted for population)`, withholdThin: false, note: "Raw counts ignore how many people live in each tract; compare with rate or surprise." };
     } else if (enc === "rate") {
       const zmax = percentile(pick(rate, city), 97);
       z.set(rate);
@@ -182,7 +183,7 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
         ticktext: [low, "as expected", high],
         headline: { propensity: `${title}: surprise vs population-expected requests`,
           burden: "Heat / hot water: HPD violations vs population", gap: "Heat / hot water: complaints vs HPD violations" }[lay],
-        note: `Scale clipped at ±${c} bits. Faded tracts have few expected events, so the colour is noisy.`
+        note: `Scale clipped at ±${c} bits. Tracts with too few expected events are grey with a cross.`
           + (lay === "propensity" ? "" : " Most violations follow a 311 complaint, so tenants who never call are largely missing here too.") };
     }
   }
@@ -208,12 +209,12 @@ function monthlyRates(mask) {
   return out;
 }
 
-async function dailyCounts(ctype, mask) {
+async function dailyCounts(ctype, mask, y0, y1) {
   const daily = await getDaily(S.types.indexOf(ctype)), nd = S.meta.n_days, out = new Float64Array(nd);
   for (let i = 0; i < S.T; i++) {
     if (!mask[i]) continue;
     const off = i * nd;
-    for (let d = 0; d < nd; d++) out[d] += daily[off + d];
+    for (let d = S.yearStart[y0]; d < S.yearStart[y1 + 1]; d++) out[d] += daily[off + d];
   }
   return out;
 }
@@ -240,7 +241,7 @@ const escPlotly = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").
 function hoverText(i, detail, cert) {
   const t = S.tracts, inc = t.income[i] == null ? "n/a" : `$${fmt(t.income[i])}`;
   return `<b>${escPlotly(t.nta[i])}</b> (${escPlotly(t.boro[i])})<br>Population ${fmt(t.pop[i])} · median income ${inc}<br>${detail}<br>` +
-    ["low certainty", "medium certainty", "high certainty"][cert];
+    ["too little data to judge", "medium certainty", "high certainty"][cert];
 }
 
 function mapFigure(res, scope, selSet, uirev, selRev) {
@@ -250,22 +251,31 @@ function mapFigure(res, scope, selSet, uirev, selRev) {
   const data = [{ type: "choropleth", geojson: S.geo, locations: g(ids), z: ids.map(() => 0), showscale: false,
     colorscale: [[0, "#E6E6E6"], [1, "#E6E6E6"]], marker: { line: { color: "white", width: 0.3 } }, hoverinfo: "skip", name: "base" }];
   const scale = res.diverging ? DIVERGING : SEQUENTIAL;
+  const available = !!res.colorbarTitle;
+  const isThin = (i) => !Number.isFinite(res.z[i]) || (res.withholdThin !== false && res.cert[i] === 0);
   let first = true;
-  for (const cert of [0, 1, 2]) {
+  for (const thin of [false, true]) {
     for (const inSel of selSet ? [true, false] : [null]) {
-      const sub = ids.filter((i) => res.cert[i] === cert && Number.isFinite(res.z[i]) && (inSel === null || selSet.has(i) === inSel));
+      const sub = available ? ids.filter((i) => isThin(i) === thin && (inSel === null || selSet.has(i) === inSel)) : [];
       if (!sub.length) continue;
-      const op = OPACITY[cert] * (inSel === false ? 0.28 : 1);
-      data.push({ type: "choropleth", geojson: S.geo, locations: g(sub), z: sub.map((i) => res.z[i]), zmin: res.zmin, zmax: res.zmax,
-        colorscale: scale, marker: { opacity: op, line: { color: "white", width: 0.3 } },
+      const op = inSel === false ? DIMMED : 1;
+      const common = { type: "choropleth", geojson: S.geo, locations: g(sub), marker: { opacity: op, line: { color: "white", width: 0.3 } },
         selected: { marker: { opacity: op } }, unselected: { marker: { opacity: op } },
-        text: sub.map((i) => hoverText(i, res.detail[i], cert)), hovertemplate: "%{text}<extra></extra>",
-        showscale: first && !!res.colorbarTitle, name: `certainty ${cert}`,
-        colorbar: { title: { text: res.colorbarTitle, font: { size: 11 }, side: "top" }, tickvals: res.tickvals, ticktext: res.ticktext,
-          orientation: "h", thickness: 12, len: 0.4, x: 0.08, y: 1.0, xanchor: "left", yanchor: "top", tickfont: { size: 11 }, outlinewidth: 0 } });
+        text: sub.map((i) => hoverText(i, res.detail[i], res.cert[i])), hovertemplate: "%{text}<extra></extra>" };
+      if (thin) {
+        data.push({ ...common, z: sub.map(() => 0), colorscale: [[0, NO_DATA], [1, NO_DATA]], showscale: false, name: "too few" });
+        continue;
+      }
+      data.push({ ...common, z: sub.map((i) => res.z[i]), zmin: res.zmin, zmax: res.zmax, colorscale: scale, showscale: first, name: "values",
+        colorbar: { title: { text: res.colorbarTitle, font: { size: 12 }, side: "top" }, tickvals: res.tickvals, ticktext: res.ticktext,
+          orientation: "h", thickness: 12, len: 0.46, x: 0.12, y: 1.0, xanchor: "left", yanchor: "top", tickfont: { size: 12 }, outlinewidth: 0 } });
       first = false;
     }
   }
+  const crosses = available ? ids.filter(isThin) : [];            // a cross on every tract with too little data
+  if (crosses.length) data.push({ type: "scattergeo", lon: crosses.map((i) => S.tracts.lon[i]), lat: crosses.map((i) => S.tracts.lat[i]),
+    mode: "markers", name: "crosses", hoverinfo: "skip", showlegend: false,
+    marker: { symbol: "x-thin", size: 5, line: { width: 1, color: THIN_MARK } } });
   if (selSet) {
     const sel = ids.filter((i) => selSet.has(i));
     data.push({ type: "choropleth", geojson: S.geo, locations: g(sel), z: sel.map(() => 1), showscale: false,
@@ -337,7 +347,7 @@ function smallMultiples(selRates, cityRates, y0, y1, active, differs) {
     if (differs) data.push({ type: "scatter", x: months, y: slice(selRates[c]), mode: "lines", name: "Selected tracts", showlegend: i === 0,
       legendgroup: "sel", line: { color: SELECTION, width: 2.2 }, xaxis: `x${sfx}`, yaxis: `y${sfx}`,
       hovertemplate: "%{x|%b %Y}: %{y:.0f} per 100k<extra>Selected</extra>" });
-    layout[`xaxis${sfx}`] = { domain: [x0, x0 + w], anchor: `y${sfx}`, showgrid: false, tickfont: { size: 10 }, tickformat: "%Y",
+    layout[`xaxis${sfx}`] = { domain: [x0, x0 + w], anchor: `y${sfx}`, showgrid: false, tickfont: { size: 10 }, tickformat: y0 === y1 ? "%b" : "%Y", dtick: y0 === y1 ? "M6" : "M12",
       showticklabels: r === 1, ...(i ? { matches: "x" } : {}) };
     layout[`yaxis${sfx}`] = { domain: [yTop - h, yTop], anchor: `x${sfx}`, range: [0, ymax], showgrid: true, gridcolor: "#EAEAEA",
       tickfont: { size: 10 }, zeroline: false, showticklabels: col === 0, ...(i ? { matches: "y" } : {}) };
@@ -576,7 +586,7 @@ async function render() {
   const short = S.short[ctype];
 
   const m = mapFigure(res, scope, selSet, `${boro}-${state.clears}`, state.selRev);
-  const daily = await dailyCounts(ctype, selMask);
+  const daily = await dailyCounts(ctype, selMask, y0, y1);
   const cal = calendarFigure(daily, y0, y1);
   const sm = smallMultiples(monthlyRates(selMask), monthlyRates(S.mapped), y0, y1, ctype, hasSel || !!boro);
   const hists = ecdfHists(agg, selMask, scope);
@@ -590,7 +600,7 @@ async function render() {
     Plotly.react("ecdf", ec.data, ec.layout, { ...PLOT_CFG, displayModeBar: false }),
   ]);
   $("map-title").textContent = res.headline;
-  let peak = 0; for (let d = 1; d < daily.length; d++) if (daily[d] > daily[peak]) peak = d;
+  let peak = S.yearStart[y0]; for (let d = peak + 1; d < daily.length; d++) if (daily[d] > daily[peak]) peak = d;
   const peakDate = new Date(Date.UTC(2019, 0, 1 + peak)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
   $("cal-title").textContent = `${short}: daily requests` + (daily[peak] > 0 ? `, busiest day ${peakDate} (${fmt(daily[peak])})` : "");
   $("ecdf-title").textContent = `${short}: how fast requests close, by tract income`;

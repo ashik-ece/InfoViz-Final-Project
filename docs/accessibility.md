@@ -23,9 +23,23 @@ Colour-vision-deficiency separation between the two extremes (CIE76 Delta-E, >= 
 
 Greyscale: the diverging ramp is *not* monotonic in lightness (L* runs 34 -> 34..97 -> 67), so direction is carried by hue **and** by the text labels on the colour bar (fewer / as expected / more) and in the hover text and data table.
 
-## Sequential palette (counts, rates, calendar)
+## Tracts with too little data
 
-L* from 95 (low) to 28 (high); monotonic = True. Ordered data is carried by lightness, so the ramp survives greyscale and every CVD type.
+An earlier version faded these tracts (35% opacity). They are now flat grey **with a cross**. The table gives the CIE76 Delta-E between such a tract and the closest colour on the diverging scale (below about 10 two patches this small are hard to tell apart).
+
+| Vision | Faded tract to closest scale colour (median over the scale) | Grey fill to closest scale colour |
+|---|---|---|
+| Normal | 3.2 | 13.1 |
+| Greyscale | 0.1 | 0.2 |
+| Deuteranopia | 3.1 | 12.0 |
+| Protanopia | 3.0 | 12.6 |
+| Tritanopia | 2.3 | 3.3 |
+
+Fading therefore produced colours that were also on the scale. Grey is not enough by itself either, which is why every such tract also carries a cross (`#333333` on `#BDBDBD`, contrast 6.7:1): a shape cue that needs no colour vision.
+
+## Sequential palette (Greens: counts, rates, calendar)
+
+L* from 96 (low) to 40 (high); monotonic = True. Ordered data is carried by lightness, so the ramp survives greyscale and every CVD type. It shares no hue with the diverging scale, so purple and orange keep one meaning each.
 
 ## Income tiers (ECDF lines): lightness-ordered blues plus dash style
 
@@ -42,6 +56,6 @@ L* from 95 (low) to 28 (high); monotonic = True. Ordered data is carried by ligh
 | Body text | `#1F1F1F` on `#FFFFFF` | 16.5:1 | pass |
 | Muted/caption text | `#595959` on `#FFFFFF` | 7.0:1 | pass |
 | Muted on page grey | `#595959` on `#F4F4F6` | 6.4:1 | pass |
-| Chip text | `#2B1A4F` on `#EDE9F5` | 12.9:1 | pass |
+| Chip text | `#1F1F1F` on `#EEF0F2` | 14.4:1 | pass |
 | Panel tag | `#FFFFFF` on `#1F1F1F` | 16.5:1 | pass |
-| Focus ring vs white | `#E66101` on `#FFFFFF` | 3.5:1 | graphics only (>= 3:1) |
+| Focus ring vs white | `#111111` on `#FFFFFF` | 18.9:1 | pass |
