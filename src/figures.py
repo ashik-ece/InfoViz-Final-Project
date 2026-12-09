@@ -11,13 +11,13 @@ from src.config import COMPLAINT_TYPES
 from src.data import EPOCH, TYPES, LayerResult
 
 FONT = dict(family="Inter, 'Helvetica Neue', Arial, sans-serif", size=12, color=P.INK)
-OPACITY = {0: 0.35, 1: 0.65, 2: 1.0}      # certainty class -> opacity (uncertainty is quiet, not loud)
+DIMMED = 0.28                             # opacity of tracts outside the selection
 GEOJSON_URL = "/assets/tracts_simplified.geojson"
 
 
 def _hover(t: pd.DataFrame) -> pd.Series:
     inc = t.income.map(lambda v: f"${v:,.0f}" if pd.notna(v) else "n/a")
-    cert = t.cert.map({0: "low certainty", 1: "medium certainty", 2: "high certainty"})
+    cert = t.cert.map({0: "too little data to judge", 1: "medium certainty", 2: "high certainty"})
     return ("<b>" + t.nta + "</b> (" + t.boro + ")<br>Population " + t["pop"].map("{:,.0f}".format)
             + " · median income " + inc + "<br>" + t.detail + "<br>" + cert)
 
@@ -26,31 +26,42 @@ def map_figure(res: LayerResult, selected_idx: list[int] | None, tracts: pd.Data
     t = res.table.copy()
     t["hover"] = _hover(t) if len(t) and res.colorbar_title else ""
     fig = go.Figure()
-    # base layer: every tract in scope in neutral grey so tracts without data are visible as "no data"
+    # base layer under the dimmed tracts outside a selection
     fig.add_trace(go.Choropleth(geojson=GEOJSON_URL, locations=t.geoid, z=np.zeros(len(t)), showscale=False,
                                 colorscale=[[0, "#E6E6E6"], [1, "#E6E6E6"]], marker_line_color="white", marker_line_width=0.3,
                                 hoverinfo="skip", name="base"))
     scale = P.DIVERGING if res.diverging else P.SEQUENTIAL
     selset = set(selected_idx) if selected_idx else set()
+    available = bool(res.colorbar_title)
+    thin = t.z.isna() | (res.withhold_thin & (t.cert == 0))
+    groups = ((True, False) if selset else (None,))
     first = True
-    for cert in (0, 1, 2):
-        for in_sel in ((True, False) if selset else (None,)):
-            sub = t[(t.cert == cert) & t.z.notna()]
+    for is_thin in (False, True):
+        for in_sel in groups:
+            sub = t[(thin == is_thin) & available]
             if in_sel is not None:
                 sub = sub[sub.idx.isin(selset) == in_sel]
             if not len(sub):
                 continue
-            op = OPACITY[cert] * (0.28 if in_sel is False else 1.0)      # focus on the selection, dim the rest
+            op = DIMMED if in_sel is False else 1.0      # focus on the selection, dim the rest
+            common = dict(geojson=GEOJSON_URL, locations=sub.geoid, marker_opacity=op, marker_line_color="white", marker_line_width=0.3,
+                          selected=dict(marker=dict(opacity=op)), unselected=dict(marker=dict(opacity=op)),     # plotly must not re-dim
+                          text=sub.hover, hovertemplate="%{text}<extra></extra>")
+            if is_thin:
+                fig.add_trace(go.Choropleth(z=np.zeros(len(sub)), colorscale=[[0, P.NO_DATA], [1, P.NO_DATA]], showscale=False,
+                                            name="too few", **common))
+                continue
             fig.add_trace(go.Choropleth(
-                geojson=GEOJSON_URL, locations=sub.geoid, z=sub.z, zmin=res.zmin, zmax=res.zmax, colorscale=scale,
-                marker_opacity=op, marker_line_color="white", marker_line_width=0.3,
-                selected=dict(marker=dict(opacity=op)), unselected=dict(marker=dict(opacity=op)),     # plotly must not re-dim
-                text=sub.hover, hovertemplate="%{text}<extra></extra>", showscale=first and bool(res.colorbar_title),
-                colorbar=dict(title=dict(text=res.colorbar_title.replace("<br>", " "), font=dict(size=11), side="top"),
-                              tickvals=res.tickvals, ticktext=res.ticktext, orientation="h", thickness=12, len=0.40, x=0.08, y=1.0,
-                              xanchor="left", yanchor="top", tickfont=dict(size=11), outlinewidth=0),
-                name=f"certainty {cert}"))
+                z=sub.z, zmin=res.zmin, zmax=res.zmax, colorscale=scale, showscale=first,
+                colorbar=dict(title=dict(text=res.colorbar_title.replace("<br>", " "), font=dict(size=12), side="top"),
+                              tickvals=res.tickvals, ticktext=res.ticktext, orientation="h", thickness=12, len=0.46, x=0.12, y=1.0,
+                              xanchor="left", yanchor="top", tickfont=dict(size=12), outlinewidth=0),
+                name="values", **common))
             first = False
+    if available and thin.any():       # a cross on every tract with too little data
+        cross = tracts.loc[t.idx[thin]]
+        fig.add_trace(go.Scattergeo(lon=cross.lon, lat=cross.lat, mode="markers", name="crosses", hoverinfo="skip", showlegend=False,
+                                    marker=dict(symbol="x-thin", size=5, line=dict(width=1, color=P.THIN_MARK))))
     # selection outline (enclosure): selected tracts get a dark border
     if selected_idx:
         geo = tracts.loc[list(selected_idx), "geoid"]
@@ -125,7 +136,7 @@ def small_multiples(sel_rates: dict[str, np.ndarray], city_rates: dict[str, np.n
                                      line=dict(color=P.SELECTION, width=2.2),
                                      hovertemplate="%{x|%b %Y}: %{y:.0f} per 100k<extra>Selected</extra>"), row=r, col=col)
     fig.update_yaxes(range=[0, ymax], showgrid=True, gridcolor="#EAEAEA", tickfont=dict(size=10), zeroline=False)
-    fig.update_xaxes(showgrid=False, tickfont=dict(size=10), tickformat="%Y")
+    fig.update_xaxes(showgrid=False, tickfont=dict(size=10), tickformat="%b" if y0 == y1 else "%Y", dtick="M6" if y0 == y1 else "M12")
     for i, a in enumerate(fig.layout.annotations):     # left-align panel titles (direct labels)
         axis = fig.layout["xaxis" if i == 0 else f"xaxis{i + 1}"]
         a.update(xanchor="left", x=axis.domain[0], font=dict(size=12))

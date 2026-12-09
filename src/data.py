@@ -20,7 +20,7 @@ N_DAYS = (pd.Timestamp("2025-01-01") - EPOCH).days            # 2192 (2020 and 2
 YEAR_START = {y: (pd.Timestamp(f"{y}-01-01") - EPOCH).days for y in YEARS + [YEARS[-1] + 1]}
 MONTH_OF_DAY = ((pd.date_range(EPOCH, periods=N_DAYS).year - 2019) * 12 + pd.date_range(EPOCH, periods=N_DAYS).month - 1).to_numpy()
 HEAT = "HEAT/HOT WATER"           # the only type with a violation record to compare against
-MIN_EXPECTED_FADED, MIN_EXPECTED_FULL = 10, 30       # opacity classes for count-based layers
+MIN_EXPECTED_FADED, MIN_EXPECTED_FULL = 10, 30       # certainty classes for count-based layers (below the first: too few)
 MIN_RESP_FADED, MIN_RESP_FULL = 20, 60               # ... and for the response layer
 
 
@@ -35,6 +35,7 @@ class LayerResult:
     ticktext: list
     headline: str
     note: str
+    withhold_thin: bool = True   # grey out tracts with too little data (not needed for raw counts)
 
 
 class Store:
@@ -114,7 +115,7 @@ class Store:
                             + "); city median " + f"{city_med:.1f}" + " days")
             res = dict(zmin=-1, zmax=1, diverging=True, colorbar_title="Median days to close<br>vs city median",
                        tickvals=[-1, 0, 1], ticktext=["faster (≤½×)", "city median", "slower (≥2×)"],
-                       headline=f"{title}: how long tracts wait", note="Tracts with fewer than 20 closed requests are not coloured.")
+                       headline=f"{title}: how long tracts wait", note="Tracts with fewer than 20 closed requests are grey with a cross.")
         elif layer in ("propensity", "burden", "gap"):
             if layer == "burden":
                 if ctype != HEAT:
@@ -149,7 +150,7 @@ class Store:
                 zmax = float(np.nanpercentile(obs[m_city], 97))
                 res = dict(zmin=0, zmax=zmax, diverging=False, colorbar_title=f"{what}<br>(total)",
                            tickvals=[0, zmax], ticktext=["0", f"{zmax:,.0f}+"],
-                           headline=f"{title}: raw counts (not adjusted for population)",
+                           headline=f"{title}: raw counts (not adjusted for population)", withhold_thin=False,
                            note="Raw counts ignore how many people live in each tract; compare with rate or surprise.")
             elif encoding == "rate":
                 df["z"] = rate
@@ -170,7 +171,7 @@ class Store:
                            headline={"propensity": f"{title}: surprise vs population-expected requests",
                                      "burden": "Heat / hot water: HPD violations vs population",
                                      "gap": "Heat / hot water: complaints vs HPD violations"}[layer],
-                           note=f"Scale clipped at ±{c} bits. Faded tracts have few expected events, so the colour is noisy."
+                           note=f"Scale clipped at ±{c} bits. Tracts with too few expected events are grey with a cross."
                                 + ("" if layer == "propensity" else " Most violations follow a 311 complaint, so tenants who never call are largely missing here too."))
             df["detail"] = (f"{what}: " + df.obs.round(0).astype(int).astype(str) + " observed vs "
                             + df.exp.round(1).astype(str) + " expected (×" + df.theta.round(2).astype(str)

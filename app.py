@@ -62,7 +62,7 @@ app.layout = html.Div(className="app", children=[
     html.Main(className="grid", children=[
         html.Section(className="panel map-panel", children=[
             html.H2([html.Span("A", className="tag"), html.Span(id="map-title")]),
-            html.P("Faded tracts have few expected events (noisy). Grey = no data. Use the box / lasso tool in the plot toolbar, or click.", className="sub"),
+            html.P("Grey with × = too little data to judge. Use the box / lasso tool in the plot toolbar, or click.", className="sub"),
             dcc.Graph(id="map", # no base map is drawn: an empty local file replaces the one Plotly would fetch from its CDN
                       config={"displaylogo": False, "modeBarButtonsToRemove": ["pan2d", "toImage"], "scrollZoom": True,
                               "topojsonURL": "/assets/topojson/"},
@@ -91,7 +91,7 @@ app.layout = html.Div(className="app", children=[
     html.Details(className="tbl", children=[
         html.Summary("Data table (same numbers as the map; export as CSV)"),
         dash_table.DataTable(id="table", page_size=12, sort_action="native", export_format="csv", style_table={"overflowX": "auto"},
-                             style_header={"fontWeight": "600", "backgroundColor": "#EDE9F5"}, style_cell={"fontSize": 12, "padding": "4px 8px", "textAlign": "left"},
+                             style_header={"fontWeight": "600", "backgroundColor": "#EEF0F2"}, style_cell={"fontSize": 12, "padding": "4px 8px", "textAlign": "left"},
                              columns=[{"name": n, "id": i} for i, n in [("nta", "Neighbourhood"), ("boro", "Borough"), ("geoid", "Tract"), ("pop", "Population"),
                                                                         ("income", "Median income ($)"), ("detail", "Value"), ("certainty", "Certainty")]]),
     ]),

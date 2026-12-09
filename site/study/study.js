@@ -7,8 +7,8 @@ const rows = [];
 let data, participant, inProgress = false;
 
 const ENCODING_HELP = {
-  count: "Each small shape is a census tract. Darker purple means more requests in total in that tract.",
-  rate: "Each small shape is a census tract. Darker purple means more requests per resident in that tract.",
+  count: "Each small shape is a census tract. Darker green means more requests in total in that tract.",
+  rate: "Each small shape is a census tract. Darker green means more requests per resident in that tract.",
   surprise: "Each small shape is a census tract. Orange means more requests than the tract's population would predict, " +
             "purple means fewer, and very pale means about as expected.",
 };
@@ -116,7 +116,7 @@ function legend(key) {
   bar.style.background = `linear-gradient(to right, ${map.gradient.join(", ")})`;
   return el("div", { class: "legend" }, el("div", { class: "muted" }, map.title), bar,
     el("div", { class: "ticks" }, ...map.ticks.map((t) => el("span", {}, t))),
-    el("div", { class: "muted" }, "Faded tracts have little data. Grey = no data."));
+    el("div", { class: "muted" }, "Grey = too little data to judge."));
 }
 
 // Show a question and time it from the first painted frame to the click.
