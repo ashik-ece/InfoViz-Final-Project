@@ -90,7 +90,7 @@ def main() -> None:
     found = json.loads((PROCESSED / "findings.json").read_text())["groups_against_the_median"]
     check = json.loads((PROCESSED / "need_proxy_check.json").read_text())
     meta = {
-        "grouping_trust": {g: {"share_changing_third": found[g]["share_changing_third_in_a_redraw"],
+        "grouping_trust": {g: {"share_changing_third": found[g]["share_changing_third_in_a_redraw"], "margin_text": found[g]["typical_margin_text"],
                                "types": {name: {"high_over_low": v["highest_over_lowest"], "range": v["highest_over_lowest_within_survey_error"]}
                                          for name, v in found[g]["types"].items()}} for g in ("income", "language")},
         "need_check": {"near": check["share_preceded_by_request"]["14"], "before": check["placebo_one_year_earlier"]["14"]},

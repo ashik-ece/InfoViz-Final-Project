@@ -33,7 +33,7 @@ Preview it locally with `make serve-site`. Each push to `main` that changes `sit
 ## Using it
 1. **Pick a problem** (complaint type), and if you like, years or a borough. The map shows where requests are unusual: orange tracts ask more often than their population predicts, purple tracts less often, grey with × means too little data to judge.
 2. **Change the map** with the controls on it: *Show* (complaints filed, time to close, violations, complaints vs violations) and *Colour by* (compared with expected, per 100k residents, raw count). **Pin** one colouring and **Flick** (or press F) to swap between two without losing zoom or selection.
-3. **Select** by clicking tracts, dragging a box or lasso, or typing a name into **Find a neighbourhood**. *In plain words* then gives the observed and expected counts, and the tabs follow the selection: **how long** requests take (gap between income thirds, or full curves), **when** they come in (calendar) and **what else** is reported there (six complaint types).
+3. **Select** by clicking tracts, dragging a box or lasso, or typing a name into **Find a neighbourhood**. *In plain words* then gives the observed and expected counts, and the tabs follow the selection: **how long** requests take (gap between income thirds, or full curves), **when** they come in (calendar), **what else** is reported there (six complaint types) and **who files more**: the median tract in each third of income, or of households with limited English, against the typical tract for all six problems, with likely ranges and a line on how far the thirds themselves can be trusted.
 4. The **data table** (export CSV) repeats the map values with observed and expected counts, so nothing depends on colour or hover alone.
 
 Example: *Street condition, compared with expected*: Staten Island and eastern Queens are orange, the Bronx and central Brooklyn purple. Requests per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest, but per km of street the difference is only 1.15x, because higher-income tracts have more street per resident. *Heat / hot water* shows the opposite sign, and a further layer compares heat complaints with HPD violations.
@@ -62,6 +62,7 @@ src/fetch_*.py           downloaders (resumable)
 src/build_dataset.py     cleaning, tract assignment, aggregation, quality_report.json
 src/stats.py             Poisson-Gamma smoothing and Bayesian surprise
 src/check_need_proxy.py  how often a heat violation follows a 311 request at the same lot
+src/groups.py            group-versus-median ratios, order-statistic intervals, survey-error redraws
 src/findings.py          every number quoted about the data -> data/processed/findings.json
 src/report_figures.py    static result figures -> docs/figures/
 src/data.py              query layer (map layers, selection-driven views)
@@ -72,6 +73,7 @@ study/                   user study: protocol, stimulus builder, answer key, ana
 tests/                   pytest: statistics, cleaning rules, data-layer invariants, study material
 check_accessibility.py   colour-vision / contrast report -> docs/accessibility.md
 docs/design.md           channel table, design decisions, data-cleaning log
+docs/stand-ins.md        what stands in for what (income, language, violations, street length), and how far to trust each
 docs/related_work.md     literature and tool survey
 docs/performance.md      timings (python -m src.benchmark reruns the server side)
 docs/screenshots/        screenshots of the dashboard states
@@ -81,18 +83,18 @@ abstract/                Phase A abstract (LaTeX)
 ## Tests and checks
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q            # 48 tests (the JS checks need Node.js)
+python -m pytest -q            # 58 tests (the JS checks need Node.js)
 python check_accessibility.py  # palette contrast, greyscale and colour-vision simulations
 ```
 
 ## Data sources
 * NYC Open Data, *311 Service Requests* 2020-present (`erm2-nwe9`) and 2010-2019 (`76ig-c548`).
 * NYC Open Data, *Housing Maintenance Code Violations* (`wvxf-dwi5`), *MapPLUTO* (`64uk-42ks`), *2020 Census Tracts* (`63ge-mke6`), *Centerline* (`inkn-q76z`).
-* U.S. Census Bureau ACS 5-year estimates (2020-2024) via Census Reporter: population, median household income, race, Hispanic origin.
+* U.S. Census Bureau ACS 5-year estimates (2020-2024) via Census Reporter: population, median household income (with margins of error), race, Hispanic origin, households with limited English.
 
 ## Method and references
 Surprise map after M. Correll and J. Heer, "Surprise! Bayesian weighting for de-biasing thematic maps," IEEE TVCG 23(1), 2017.
 Reporting-propensity background: C. E. Kontokosta, B. Hong, K. Korsberg, "Equity in 311 reporting," arXiv:1710.02452, 2017.
 
 ## Limitations
-Descriptive, not causal. Income terciles are tract-level (ecological). Response time is closed minus created and agencies close requests differently, so compare within a complaint type. Some requests lack coordinates (street conditions: 6% in 2019, 29% in 2024). A default-location artifact in residential noise was removed (see `docs/design.md`). Burden and complaints-vs-violations exist for heat / hot water only, and violations mostly follow complaints, so they are not an independent measure of need.
+Descriptive, not causal. Income and language thirds are tract-level (ecological) survey estimates with margins of error; the dashboard says how many tracts could change third. Response time is closed minus created and agencies close requests differently, so compare within a complaint type. Some requests lack coordinates (street conditions: 6% in 2019, 29% in 2024). A default-location artifact in residential noise was removed (see `docs/design.md`). Burden and complaints-vs-violations exist for heat / hot water only, and violations mostly follow complaints, so they are not an independent measure of need.

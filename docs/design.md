@@ -12,6 +12,7 @@
 | Monthly rate per 100k, six types | quantitative over time | line | position, **identical y axis in all six panels** | fair comparison between types; selection (black) vs city (grey dotted) |
 | Response-time gap | quantitative, signed | line | position: share closed by each time minus the highest-income third, at least +-10 points | plots the difference itself; a small gap looks small |
 | Response time | quantitative, heavy-tailed | ECDF line | position on log x; income third by line dash + lightness | the whole distribution, on request |
+| Group against the typical tract | ratio of medians, with 95% interval | dot with bar, one row per problem | position on a log axis; third by lightness **and** marker shape (circle, diamond, square) | the typical tract is the reference (1×); log makes 0.5× and 2× equally far from it |
 | Complaint type, years, borough | controls | dropdown, slider | text | filter bar on top (Shneiderman: filter first) |
 | Map layer, colouring | controls | radio, pin and flick | text, on the map | next to the only view they change |
 
@@ -37,6 +38,14 @@
 | Income curves nearly coincide | The response view plots the gap, labels the largest one and states medians and 90th percentiles in words |
 | Faded tracts looked like light orange or purple | Grey with a cross, checked with colour-vision simulations (`docs/accessibility.md`, `docs/figures/accessibility_map.png`) |
 | Alternatives to surprise maps | Compared in `docs/related_work.md`, with measured limits of our surprise values |
+
+## Changes after feedback on the abstract
+
+| Question | Change |
+|---|---|
+| Where proxies do not exist, what is substituted? Is the proxy's representativeness disclosed? | Nothing is substituted silently: each problem's notes say what stands in for need (heat: HPD violations, with the 90.5% vs 25.5% overlap check; street: street length; the rest: none). `docs/stand-ins.md` lists every stand-in with its reliability |
+| Effects of language, income and complaint type against a median | New tab **Who files more?**: the median tract in each third (income, or limited-English households) divided by the typical tract, for all six problems, with order-statistic intervals, thirds marked by shape as well as colour |
+| A confidence interval on the grouping itself | The tab states the typical ACS margin of error, the share of tracts that change third when estimates are redrawn within it (22% for income, 24% for language) and the range of the highest-to-lowest ratio |
 
 ## Statistics
 Empirical-Bayes Poisson-Gamma model per tract; surprise = KL(posterior || prior) in bits signed by direction (`src/stats.py`, unit-tested). Expected counts come from population share (propensity, burden) or from the share of violations (complaints vs violations). The Gamma shape is estimated by method of moments.

@@ -623,6 +623,8 @@
  "groups_against_the_median": {
   "income": {
    "tracts_in_thirds": 2191,
+   "typical_margin_of_error": 0.284,
+   "typical_margin_text": "28% of the estimate",
    "share_changing_third_in_a_redraw": 0.217,
    "types": {
     "Residential noise": {
@@ -785,6 +787,8 @@
   },
   "language": {
    "tracts_in_thirds": 2208,
+   "typical_margin_of_error": 8.409,
+   "typical_margin_text": "8.4 percentage points",
    "share_changing_third_in_a_redraw": 0.236,
    "types": {
     "Residential noise": {
