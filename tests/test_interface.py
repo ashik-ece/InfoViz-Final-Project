@@ -77,7 +77,7 @@ def test_who_files_tab_names_the_typical_tract_and_the_limits_of_the_groups(stor
         assert all(len(t.x) == len(COMPLAINT_TYPES) for t in fig.data)
         lines = insights.who_lines(rows, grouping, "Street Condition", groups.grouping_uncertainty(store, grouping, draws=20), COMPLAINT_TYPES)
         assert "typical tract" in lines[0] and "×" in lines[0]
-        assert "survey estimate" in lines[2] and "margin of error" in lines[2]
+        assert "survey estimate" in lines[2] and "margin of error is typically" in lines[2]
 
 
 def test_every_problem_says_what_stands_in_for_need(store):

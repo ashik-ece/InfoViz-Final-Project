@@ -662,7 +662,7 @@ function whoLines(rows, grouping, ctype) {
   lines.push(`Across the six problems, the gap between the thirds is widest for ${name(big)} (${width[big].toFixed(1)}×) and narrowest for ${name(small)} (${width[small].toFixed(1)}×).`);
   const trust = S.meta.grouping_trust[grouping], u = trust.types[S.short[ctype]];
   const share = Math.round(trust.share_changing_third * 100);
-  const trustLine = `${g.estimate} is a survey estimate with a margin of error. Redrawing every tract within it moves about ${share}% of tracts to a neighbouring third. ` +
+  const trustLine = `${g.estimate} is a survey estimate; its margin of error is typically ${trust.margin_text}. Redrawing every tract within it moves about ${share}% of tracts to a neighbouring third. ` +
     `For ${short} requests (2019–2024, whole city) the top third's rate over the bottom third's is ${times(u.high_over_low)} as published and between ${times(u.range[0])} and ${times(u.range[1])} across the redraws.`;
   return { lines, trustLine };
 }

@@ -98,7 +98,16 @@ def grouping_uncertainty(store, grouping: str, y0: int = 2019, y1: int = 2024, d
         for c in TYPES:
             hi, lo = rates[c][ok & (t == 2)], rates[c][ok & (t == 0)]
             ratios[c].append(np.median(hi) / np.median(lo))
-    out = {"tracts": int(ok.sum()), "draws": draws, "share_changing_third_mean": float(np.mean(moved)), "types": {}}
+    if grouping == "income":
+        rel = (tr.income_moe.to_numpy(float) / value)[ok]
+        margin = float(np.median(rel[np.isfinite(rel)]))
+        text = f"{margin:.0%} of the estimate"
+    else:
+        pts = tr.pct_lep_moe.to_numpy(float)[ok]
+        margin = float(np.median(pts[np.isfinite(pts)]))
+        text = f"{margin:.1f} percentage points"
+    out = {"tracts": int(ok.sum()), "draws": draws, "share_changing_third_mean": float(np.mean(moved)), "types": {},
+           "typical_margin_of_error": margin, "typical_margin_text": text}
     for c in TYPES:
         hi, lo = rates[c][ok & (base == 2)], rates[c][ok & (base == 0)]
         r = np.array(ratios[c])

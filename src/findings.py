@@ -162,7 +162,8 @@ def groups_against_the_median(store: Store) -> dict:
                 "highest_over_lowest_within_survey_error": [round(min(u["high_over_low"], u["range_low"]), 2),
                                                             round(max(u["high_over_low"], u["range_high"]), 2)],
             }
-        out[name] = {"tracts_in_thirds": unc["tracts"], "share_changing_third_in_a_redraw": round(unc["share_changing_third_mean"], 3),
+        out[name] = {"tracts_in_thirds": unc["tracts"], "typical_margin_of_error": round(unc["typical_margin_of_error"], 3),
+                     "typical_margin_text": unc["typical_margin_text"], "share_changing_third_in_a_redraw": round(unc["share_changing_third_mean"], 3),
                      "types": types}
     out["rank_correlation_income_vs_limited_english"] = round(float(
         store.tracts.median_income[store.mapped].corr(store.tracts.pct_lep[store.mapped], method="spearman")), 2)

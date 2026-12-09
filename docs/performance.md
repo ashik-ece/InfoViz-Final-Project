@@ -23,12 +23,19 @@ monthly rates for all six types (25 ms). An update stays well under half a secon
 | Measurement | Value |
 |---|---|
 | Data and code for the first view, compressed | about 2.8 MB (1.5 MB of it is the plotting library) |
-| Switching encoding or layer | 170 to 610 ms |
-| Switching complaint type, first time (downloads that type) | 660 to 820 ms |
-| Switching borough | 90 to 610 ms |
+| Switching colouring or layer | median 190 to 200 ms (160 to 215 ms range) |
+| Switching borough | median 190 ms (110 to 195 ms) |
+| Switching complaint type (first visit and repeat) | median 195 to 205 ms, plus the download of that type's day and response-time arrays |
+| Switching the grouping in "Who files more?" | about 180 ms (the whole page is redrawn) |
 
-Interaction times run from the change of a control until the page has been rewritten, on the deployed site, six or
-fewer repetitions each. They are indicative rather than a controlled benchmark.
+Times run from the click until the last chart has been drawn, in headless Chrome 155 on the same laptop with the files
+served from the local machine, six or fewer repetitions each. On the internet, the first visit to each complaint type
+also waits for its download (0.3 to 1.2 MB). They are indicative rather than a controlled benchmark.
+
+The "Who files more?" tab adds one cheap calculation: the six problems' tract rates are summed from the monthly counts
+and the thirds are ranked, 5 ms on the server when cached and 70 to 110 ms when a new year range is first asked for.
+The survey-error redraws behind its "how far to trust the thirds" line are computed once, in `src/findings.py`
+(about 0.1 s per grouping for 300 redraws), not on each update.
 
 ## What the design does to keep it responsive
 

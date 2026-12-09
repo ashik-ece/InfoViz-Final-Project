@@ -177,7 +177,7 @@ def who_lines(rows: list[dict], grouping: str, ctype: str, unc: dict, ctypes: di
                  f"and narrowest for {name(small)} ({width[small]:.1f}×).")
     u = unc["types"][ctype]
     low, high = min(u["high_over_low"], u["range_low"]), max(u["high_over_low"], u["range_high"])
-    lines.append(f"{g['estimate']} is a survey estimate with a margin of error. Redrawing every tract within it moves about "
+    lines.append(f"{g['estimate']} is a survey estimate; its margin of error is typically {unc['typical_margin_text']}. Redrawing every tract within it moves about "
                  f"{unc['share_changing_third_mean']:.0%} of tracts to a neighbouring third. For {short} requests (2019–2024, whole city) "
                  f"the top third's rate over the bottom third's is {u['high_over_low']:.2f}× as published and between "
                  f"{low:.2f}× and {high:.2f}× across the redraws.")
