@@ -12,13 +12,16 @@
 <div class="app">
   <header>
     <h1>311 Equity Lens: who reports, who needs, who waits</h1>
-    <p>NYC 311 requests 2019–2024 joined to census-tract demographics. Choose a complaint type and a layer, then drag a box
-      or lasso on the map, click tracts or find a neighbourhood by name to see the same neighbourhoods in the calendar, the six complaint types and the
-      response-time curves. Colour is never the only cue: every claim is also stated in words and in the data table.</p>
+    <p>What New Yorkers ask the city to fix (NYC 311, 2019–2024), compared fairly across neighbourhoods.</p>
+    <ol class="steps">
+      <li><b>Pick a problem.</b></li>
+      <li><b>Read the map.</b> <span class="key or">Orange</span> areas ask more often than their population predicts, <span class="key pu">purple</span> areas less often.</li>
+      <li><b>Click a tract or find your neighbourhood</b> for its numbers.</li>
+    </ol>
   </header>
 
   <section class="filters" aria-label="Filters">
-    <div><label for="f-type">Complaint type</label><select id="f-type"></select></div>
+    <div><label for="f-type">Problem</label><select id="f-type"></select></div>
     <div class="years"><span class="ctl-label" id="years-label">Years</span>
       <div role="group" aria-labelledby="years-label">
         <label class="inline" for="f-y0">from</label><select id="f-y0"></select>
@@ -26,49 +29,56 @@
       </div>
     </div>
     <div><label for="f-boro">Borough</label><select id="f-boro"></select></div>
-    <div class="row2">
-      <fieldset><legend class="ctl-label">Layer</legend><div class="radio" id="f-layer"></div></fieldset>
-      <fieldset><legend class="ctl-label">Map encoding (propensity and burden)</legend><div class="radio" id="f-enc"></div></fieldset>
-      <div><span class="ctl-label">Selection</span><span id="chips"></span>
-        <button id="clear" class="btn" type="button">Clear selection</button></div>
-      <div class="finder"><label for="f-nta">Find a neighbourhood</label><select id="f-nta"></select></div>
-    </div>
+    <div class="finder"><label for="f-nta">Find a neighbourhood</label><select id="f-nta"></select></div>
   </section>
 
   <div id="loading" class="loading" role="status">Loading data (about 3 MB)…</div>
 
   <main class="grid">
     <section class="panel map-panel">
-      <h2><span class="tag">A</span><span id="map-title"></span></h2>
-      <p class="sub">Grey with × = too little data to judge. Drag a box (or pick lasso in the plot toolbar), click a tract, shift-click to add; double-click clears.</p>
-      <div id="map" class="plot" style="height:640px"></div>
+      <h2 id="map-title"></h2>
+      <div class="map-tools">
+        <fieldset><legend class="ctl-label">Show</legend><div class="radio" id="f-layer"></div></fieldset>
+        <fieldset><legend class="ctl-label">Colour by</legend><div class="radio" id="f-enc"></div>
+          <button id="pin-btn" class="btn" type="button" title="Remember this colouring to compare with">Pin this</button>
+          <button id="flick" class="btn flick" type="button" title="Swap with the pinned colouring (keyboard: F)"></button></fieldset>
+      </div>
+      <div id="map" class="plot" style="height:560px"></div>
+      <div class="map-foot">
+        <span><span class="swatch">×</span> too little data to judge</span>
+        <span><span id="chips"></span><button id="clear" class="btn" type="button">Clear selection</button></span>
+        <span class="hint">Click a tract (shift-click adds), or drag a box or lasso; double-click clears.</span>
+      </div>
     </section>
-    <section class="panel">
-      <h2><span class="tag">B</span><span id="cal-title"></span></h2>
-      <p class="sub">Each cell is one day; darker = more requests. Weeks run left to right, weekdays top to bottom.</p>
-      <div id="cal" class="plot"></div>
-    </section>
-    <section class="panel">
-      <h2><span class="tag">C</span>Same selection, all six complaint types</h2>
-      <p class="sub">Requests per 100k residents per month, identical axes in every panel.</p>
-      <div id="sm" class="plot"></div>
-    </section>
+    <div class="side">
+      <section class="panel insight">
+        <h2>In plain words</h2>
+        <ul id="insight"></ul>
+        <details><summary>Notes and caveats</summary><ul id="notes"></ul></details>
+        <p class="foot">Descriptive, not causal: income is correlated with building age, tenure, language and policing patterns.</p>
+      </section>
+      <section class="panel questions">
+        <div class="tabs" id="f-q" role="radiogroup" aria-label="Question"></div>
+        <div id="q-wait" class="pane">
+          <h2 id="ecdf-title"></h2>
+          <ul id="waits" class="answer"></ul>
+          <div class="radio" id="f-resp" role="radiogroup" aria-label="Response-time view"></div>
+          <p class="sub" id="resp-help"></p>
+          <div id="ecdf" class="plot"></div>
+        </div>
+        <div id="q-when" class="pane off">
+          <h2 id="cal-title"></h2>
+          <p class="sub">Each cell is one day; darker green means more requests. Weeks run left to right.</p>
+          <div id="cal" class="plot"></div>
+        </div>
+        <div id="q-other" class="pane off">
+          <h2>The same area, all six complaint types</h2>
+          <p class="sub">Requests per 100k residents per month, identical axes in every panel.</p>
+          <div id="sm" class="plot"></div>
+        </div>
+      </section>
+    </div>
   </main>
-
-  <div class="bottom">
-    <section class="panel">
-      <h2><span class="tag">D</span><span id="ecdf-title"></span></h2>
-      <ul id="waits" class="answer"></ul>
-      <div class="radio" id="f-resp" role="radiogroup" aria-label="Response-time view"></div>
-      <p class="sub" id="resp-help"></p>
-      <div id="ecdf" class="plot"></div>
-    </section>
-    <section class="panel insight" aria-live="polite">
-      <h2>In plain words</h2>
-      <ul id="insight"></ul>
-      <p class="foot">Descriptive, not causal: income is correlated with building age, tenure, language and policing patterns.</p>
-    </section>
-  </div>
 
   <details class="tbl">
     <summary>Data table (same numbers as the map; export as CSV)</summary>
@@ -87,12 +97,14 @@
       <li>The surprise map is a Bayesian surprise map: how far the data move our belief away from “this tract is like the city”,
         measured in bits and given a sign. It grows with both the size of a difference and the amount of data behind it,
         so a deep colour is not simply a high rate. Colours stop deepening at the most extreme 5% of tracts.</li>
+      <li>Pin one colouring, choose another and press Flick (or the F key) to swap between them; zoom and selection stay put.
+        Raw count and per-resident maps use green because they have no “expected” midpoint.</li>
       <li>Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower).
         Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them.</li>
       <li>Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these
         violations follow a 311 heat request at the same lot within 14 days. Violations are therefore not an independent measure of need, and the
         complaints-vs-violations layer shows where complaints lead to a violation more or less often than average.</li>
-      <li>Response time is closed minus created date, closures within one year only. Agencies close requests differently (police arrival, work order, auto-close), so compare tracts within one complaint type.</li>
+      <li>Response time is closed minus created date, closures within one year only. Income thirds are computed over the mapped tracts in the borough filter. Agencies close requests differently (police arrival, work order, auto-close), so compare tracts within one complaint type.</li>
       <li>This is the static web version: it runs entirely in your browser from pre-aggregated data. Counts and rates are exact;
         response-time medians, percentiles and curves are interpolated from log-spaced bins (each about 19% wide), so they can differ slightly from the Python app.</li>
     </ul>

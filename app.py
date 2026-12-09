@@ -3,12 +3,12 @@
 Run:  python app.py          then open http://127.0.0.1:8050
 Needs data/processed/ (python -m src.fetch_311 ... python -m src.build_dataset; see README).
 
-Views (Shneiderman: overview -> zoom/filter -> details-on-demand):
-  A  choropleth map of census tracts (layer x encoding; opacity = certainty)   <- brush / lasso / click to select tracts
-  B  calendar heatmap of daily requests in the selected tracts
-  C  small multiples: monthly requests per 100k, one panel per complaint type (identical axes)
-  D  ECDF of response time stratified by tract income tercile (+ the selection)
-Everything except the map is driven by the filter bar and the tract selection made on the map.
+One screen, one view per question (Shneiderman: overview -> zoom/filter -> details-on-demand):
+  map      where are requests unusual?  (choropleth of census tracts)   <- brush / lasso / click to select tracts
+  summary  the same answer in words, with observed and expected counts
+  tabs     how long do they take? (response gap or ECDF by income third)  |  when do they come in? (calendar heatmap)
+           |  what else is reported here? (six small multiples)
+The summary and tabs follow the filter bar and the tract selection made on the map.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import os
 
 import numpy as np
 import pandas as pd
-from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html
+from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html, no_update
 
 from src import figures, insights
 from src.config import BOROUGHS, COMPLAINT_TYPES, YEARS
@@ -26,23 +26,36 @@ store = get_store()
 app = Dash(__name__, title="311 Equity Lens")
 server = app.server
 
-LAYERS = [("propensity", "Propensity (what residents report)"), ("burden", "Burden (HPD violations, heat only)"),
-          ("response", "Response (time to close)"), ("gap", "Complaints vs violations (heat only)")]
-ENCODINGS = [("surprise", "Bayesian surprise"), ("rate", "Rate per 100k"), ("count", "Raw count")]
+LAYERS = [("propensity", "Complaints filed"), ("response", "Time to close"), ("burden", "Violations (heat)"),
+          ("gap", "Complaints vs violations (heat)")]
+ENCODINGS = [("surprise", "Compared with expected"), ("rate", "Per 100k residents"), ("count", "Raw count")]
+ONE_COLOURING = ("response", "gap")          # layers on which the colouring cannot be changed
+QUESTIONS = [("wait", "How long do they take?"), ("when", "When do they come in?"), ("other", "What else is reported here?")]
 RESPONSE_VIEWS = [("gap", "Gap between income groups"), ("curves", "Full curves")]
-RESPONSE_HELP = {"gap": "How many more (above 0) or fewer (below 0) of every 100 requests are closed by a given time than in the "
-                        "highest-income third. A line on 0 means no gap.",
+RESPONSE_HELP = {"gap": "Of every 100 requests, how many more (above 0) or fewer (below 0) are closed by each time than in the "
+                        "highest-income third.",
                  "curves": "Share of requests closed by a given time. Curves further left are faster."}
+PLOT = {"displaylogo": False, "displayModeBar": False}
+
+
+def radios(rid, options, value, className="radio"):
+    return dcc.RadioItems(id=rid, className=className, value=value, inline=True,
+                          options=[{"label": label, "value": v} for v, label in options])
+
 
 app.layout = html.Div(className="app", children=[
     html.Header([
         html.H1("311 Equity Lens: who reports, who needs, who waits"),
-        html.P("NYC 311 requests 2019–2024 joined to census-tract demographics. Choose a complaint type and a layer, then drag a box "
-               "or lasso on the map, click tracts or find a neighbourhood by name to see the same neighbourhoods in the calendar, the six complaint types and the "
-               "response-time curves. Colour is never the only cue: every claim is also stated in words and in the data table."),
+        html.P("What New Yorkers ask the city to fix (NYC 311, 2019–2024), compared fairly across neighbourhoods."),
+        html.Ol(className="steps", children=[
+            html.Li(html.B("Pick a problem.")),
+            html.Li([html.B("Read the map. "), html.Span("Orange", className="key or"), " areas ask more often than their population predicts, ",
+                     html.Span("purple", className="key pu"), " areas less often."]),
+            html.Li([html.B("Click a tract or find your neighbourhood"), " for its numbers."]),
+        ]),
     ]),
     html.Section(className="filters", **{"aria-label": "Filters"}, children=[
-        html.Div([html.Label("Complaint type", htmlFor="f-type"),
+        html.Div([html.Label("Problem", htmlFor="f-type"),
                   dcc.Dropdown(id="f-type", clearable=False, value="Street Condition",
                                options=[{"label": f"{v['short']} ({v['agency']})", "value": k} for k, v in COMPLAINT_TYPES.items()])]),
         html.Div([html.Label("Years"), dcc.RangeSlider(id="f-years", min=YEARS[0], max=YEARS[-1], step=1, value=[YEARS[0], YEARS[-1]],
@@ -50,50 +63,56 @@ app.layout = html.Div(className="app", children=[
         html.Div([html.Label("Borough", htmlFor="f-boro"),
                   dcc.Dropdown(id="f-boro", clearable=False, value="all",
                                options=[{"label": "All boroughs", "value": "all"}] + [{"label": n, "value": c} for c, n in BOROUGHS.items()])]),
-        html.Div(className="row2", children=[
-            html.Div([html.Span("Layer", className="ctl-label"),
-                      dcc.RadioItems(id="f-layer", className="radio", value="propensity",
-                                     options=[{"label": label, "value": v} for v, label in LAYERS], inline=True)]),
-            html.Div([html.Span("Map encoding (propensity and burden)", className="ctl-label"),
-                      dcc.RadioItems(id="f-enc", className="radio", value="surprise",
-                                     options=[{"label": label, "value": v} for v, label in ENCODINGS], inline=True)]),
-            html.Div([html.Span("Selection", className="ctl-label"), html.Span(id="chips"), html.Button("Clear selection", id="clear", className="btn", n_clicks=0)]),
-            html.Div(className="finder", children=[html.Label("Find a neighbourhood", htmlFor="f-nta"),
-                      dcc.Dropdown(id="f-nta", options=store.neighbourhoods(None), placeholder="Type a name to select it")]),
-        ]),
+        html.Div(className="finder", children=[html.Label("Find a neighbourhood", htmlFor="f-nta"),
+                  dcc.Dropdown(id="f-nta", options=store.neighbourhoods(None), placeholder="Type a name")]),
     ]),
     dcc.Store(id="sel"),
+    dcc.Store(id="pin", data="count"),
     html.Main(className="grid", children=[
         html.Section(className="panel map-panel", children=[
-            html.H2([html.Span("A", className="tag"), html.Span(id="map-title")]),
-            html.P("Grey with × = too little data to judge. Use the box / lasso tool in the plot toolbar, or click.", className="sub"),
+            html.H2(id="map-title"),
+            html.Div(className="map-tools", children=[
+                html.Div([html.Span("Show", className="ctl-label"), radios("f-layer", LAYERS, "propensity")]),
+                html.Div([html.Span("Colour by", className="ctl-label"), radios("f-enc", ENCODINGS, "surprise"),
+                          html.Button("Pin this", id="pin-btn", className="btn", n_clicks=0, title="Remember this colouring to compare with"),
+                          html.Button(id="flick", className="btn flick", n_clicks=0, title="Swap with the pinned colouring (keyboard: F)")]),
+            ]),
             dcc.Graph(id="map", # no base map is drawn: an empty local file replaces the one Plotly would fetch from its CDN
                       config={"displaylogo": False, "modeBarButtonsToRemove": ["pan2d", "toImage"], "scrollZoom": True,
                               "topojsonURL": "/assets/topojson/"},
-                      style={"height": "640px"}),
+                      style={"height": "560px"}),
+            html.Div(className="map-foot", children=[
+                html.Span([html.Span("×", className="swatch"), " too little data to judge"]),
+                html.Span([html.Span(id="chips"), html.Button("Clear selection", id="clear", className="btn", n_clicks=0)]),
+                html.Span("Click a tract, or drag a box or lasso (plot toolbar).", className="hint"),
+            ]),
         ]),
-        html.Section(className="panel", children=[
-            html.H2([html.Span("B", className="tag"), html.Span(id="cal-title")]),
-            html.P("Each cell is one day; darker = more requests. Weeks run left to right, weekdays top to bottom.", className="sub"),
-            dcc.Graph(id="cal", config={"displaylogo": False, "displayModeBar": False}),
+        html.Div(className="side", children=[
+            html.Section(className="panel insight", children=[
+                html.H2("In plain words"), html.Ul(id="insight"),
+                html.Details([html.Summary("Notes and caveats"), html.Ul(id="notes")]),
+                html.P("Descriptive, not causal: income is correlated with building age, tenure, language and policing patterns.", className="foot")]),
+            html.Section(className="panel questions", children=[
+                radios("f-q", QUESTIONS, "wait", className="tabs"),
+                html.Div(id="q-wait", className="pane", children=[
+                    html.H2(id="ecdf-title"),
+                    html.Ul(id="waits", className="answer"),
+                    radios("f-resp", RESPONSE_VIEWS, "gap"),
+                    html.P(id="resp-help", className="sub"),
+                    dcc.Graph(id="ecdf", config=PLOT),
+                ]),
+                html.Div(id="q-when", className="pane off", children=[
+                    html.H2(id="cal-title"),
+                    html.P("Each cell is one day; darker green means more requests. Weeks run left to right.", className="sub"),
+                    dcc.Graph(id="cal", config=PLOT),
+                ]),
+                html.Div(id="q-other", className="pane off", children=[
+                    html.H2("The same area, all six complaint types"),
+                    html.P("Requests per 100k residents per month, identical axes in every panel.", className="sub"),
+                    dcc.Graph(id="sm", config=PLOT),
+                ]),
+            ]),
         ]),
-        html.Section(className="panel", children=[
-            html.H2([html.Span("C", className="tag"), "Same selection, all six complaint types"]),
-            html.P("Requests per 100k residents per month, identical axes in every panel.", className="sub"),
-            dcc.Graph(id="sm", config={"displaylogo": False, "displayModeBar": False}),
-        ]),
-    ]),
-    html.Div(className="bottom", children=[
-        html.Section(className="panel", children=[
-            html.H2([html.Span("D", className="tag"), html.Span(id="ecdf-title")]),
-            html.Ul(id="waits", className="answer"),
-            dcc.RadioItems(id="f-resp", className="radio", value="gap", inline=True,
-                           options=[{"label": label, "value": v} for v, label in RESPONSE_VIEWS]),
-            html.P(id="resp-help", className="sub"),
-            dcc.Graph(id="ecdf", config={"displaylogo": False, "displayModeBar": False}),
-        ]),
-        html.Section(className="panel insight", children=[html.H2("In plain words"), html.Ul(id="insight"),
-            html.P("Descriptive, not causal: income is correlated with building age, tenure, language and policing patterns.", className="foot")]),
     ]),
     html.Details(className="tbl", children=[
         html.Summary("Data table (same numbers as the map; export as CSV)"),
@@ -112,12 +131,14 @@ app.layout = html.Div(className="app", children=[
             html.Li("The surprise map is a Bayesian surprise map: how far the data move our belief away from “this tract is like the city”, "
                     "measured in bits and given a sign. It grows with both the size of a difference and the amount of data behind it, "
                     "so a deep colour is not simply a high rate. Colours stop deepening at the most extreme 5% of tracts."),
+            html.Li("Pin one colouring, choose another and press Flick (or the F key) to swap between them; zoom and selection stay put. "
+                    "Raw count and per-resident maps use green because they have no “expected” midpoint."),
             html.Li("Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower). "
                     "Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them."),
             html.Li("Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these "
                     "violations follow a 311 heat request at the same lot within 14 days. Violations are therefore not an independent measure of need, and the "
                     "complaints-vs-violations layer shows where complaints lead to a violation more or less often than average."),
-            html.Li("Response time is closed minus created date, closures within one year only. Agencies close requests differently "
+            html.Li("Response time is closed minus created date, closures within one year only. Income thirds are computed over the mapped tracts in the borough filter. Agencies close requests differently "
                     "(police arrival, work order, auto-close), so compare tracts within one complaint type."),
         ]),
     ]),
@@ -142,6 +163,34 @@ def store_selection(selected, _clicks, _boro, neighbourhood):
     return resolve_selection(ctx.triggered_id, selected, neighbourhood)
 
 
+def swap(trigger, shown, pinned):
+    """(colouring on the map, pinned colouring) after "Pin this" or "Flick" was pressed."""
+    if trigger == "flick":
+        return pinned, shown
+    return no_update, shown
+
+
+@app.callback(Output("f-enc", "value"), Output("pin", "data"), Input("flick", "n_clicks"), Input("pin-btn", "n_clicks"),
+              State("f-enc", "value"), State("pin", "data"), prevent_initial_call=True)
+def compare_colourings(_flick, _pin, shown, pinned):
+    return swap(ctx.triggered_id, shown, pinned)
+
+
+@app.callback(Output("flick", "children"), Output("flick", "disabled"), Output("pin-btn", "disabled"), Output("f-enc", "options"),
+              Input("pin", "data"), Input("f-enc", "value"), Input("f-layer", "value"))
+def compare_buttons(pinned, shown, layer):
+    fixed = layer in ONE_COLOURING
+    names = dict(ENCODINGS)
+    label = f"⇄ Flick to {names[pinned].lower()}" if pinned != shown else "Pinned: now pick another"
+    options = [{"label": text, "value": v, "disabled": fixed} for v, text in ENCODINGS]
+    return label, fixed or pinned == shown, fixed or pinned == shown, options
+
+
+@app.callback(Output("q-wait", "className"), Output("q-when", "className"), Output("q-other", "className"), Input("f-q", "value"))
+def show_question(question):
+    return tuple("pane" if key == question else "pane off" for key, _ in QUESTIONS)
+
+
 @app.callback(Output("f-nta", "options"), Input("f-boro", "value"))
 def neighbourhood_options(boro):
     return store.neighbourhoods(None if boro == "all" else boro)
@@ -150,7 +199,7 @@ def neighbourhood_options(boro):
 @app.callback(
     Output("map", "figure"), Output("cal", "figure"), Output("sm", "figure"), Output("ecdf", "figure"),
     Output("map-title", "children"), Output("cal-title", "children"), Output("ecdf-title", "children"),
-    Output("insight", "children"), Output("chips", "children"), Output("table", "data"), Output("waits", "children"), Output("resp-help", "children"),
+    Output("insight", "children"), Output("notes", "children"), Output("chips", "children"), Output("table", "data"), Output("waits", "children"), Output("resp-help", "children"),
     Input("f-type", "value"), Input("f-years", "value"), Input("f-boro", "value"), Input("f-layer", "value"), Input("f-enc", "value"),
     Input("sel", "data"), Input("f-resp", "value"), State("clear", "n_clicks"), State("f-nta", "value"),
 )
@@ -174,10 +223,11 @@ def update(ctype, years, boro, layer, enc, selected, resp_view, clears, neighbou
 
     peak = int(daily.argmax()) if daily.any() else 0
     cal_title = f"{short}: daily requests" + (f", busiest day {(pd.Timestamp('2019-01-01') + pd.Timedelta(days=peak)):%d %b %Y} ({int(daily.max()):,})" if daily.any() else "")
-    ecdf_title = f"{short}: how fast requests close, by tract income"
-    bullets = [html.Li(t) for t in insights.build(store, ctype, y0, y1, borough, sel_mask, has_sel, res)]
+    ecdf_title = f"{short}: time to close, by tract income"
+    lines, notes = insights.build(store, ctype, y0, y1, borough, sel_mask, has_sel, res)
+    bullets, notes = [html.Li(t) for t in lines], [html.Li(t) for t in notes]
     waits = [html.Li(t) for t in insights.response_lines(curves, has_sel)]
-    chips = [html.Span(f"{int(sel_mask.sum())} tracts selected", className="chip")] if has_sel else [html.Span("none (whole view)", className="chip")]
+    chips = [html.Span(f"{int(sel_mask.sum())} tracts selected", className="chip")] if has_sel else [html.Span("Nothing selected", className="chip")]
 
     t = res.table
     t = t[t.idx.isin(np.where(sel_mask)[0])].copy()
@@ -187,7 +237,7 @@ def update(ctype, years, boro, layer, enc, selected, resp_view, clears, neighbou
     t["obs"] = t.obs.round(0) if res.what else None         # no observed / expected counts on the response layer
     t["exp"] = t.exp.round(1) if res.what else None
     t = t.reindex(t.z.abs().sort_values(ascending=False, na_position="last").index)
-    return fig_map, fig_cal, fig_sm, fig_ecdf, res.headline, cal_title, ecdf_title, bullets, chips, t[["nta", "boro", "geoid", "pop", "income", "obs", "exp", "detail", "certainty"]].to_dict("records"), waits, RESPONSE_HELP[resp_view] + " Income thirds are computed over the mapped tracts in the borough filter."
+    return fig_map, fig_cal, fig_sm, fig_ecdf, res.headline, cal_title, ecdf_title, bullets, notes, chips, t[["nta", "boro", "geoid", "pop", "income", "obs", "exp", "detail", "certainty"]].to_dict("records"), waits, RESPONSE_HELP[resp_view]
 
 
 if __name__ == "__main__":

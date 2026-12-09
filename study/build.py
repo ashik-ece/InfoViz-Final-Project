@@ -226,11 +226,9 @@ def dashboard_tasks(store) -> tuple[list, dict]:
     burden = {b: float(share[b]) for b in ["Bronx", "Queens", "Staten Island", "Brooklyn"]}
 
     tasks = [
-        ("D1", "Set the complaint type to Heat / hot water. Using the calendar (view B), in which month are requests "
-               "usually highest?", monthly),
-        ("D2", "Set the borough to Queens. Using the small panels (view C), which of these complaint types has the highest "
-               "request rate on average?", queens),
-        ("D3", "Set the borough back to All, the complaint type to Heat / hot water and the layer to Burden. Which of these "
+        ("D1", "Set the problem to Heat / hot water. In which month are requests usually highest?", monthly),
+        ("D2", "Set the borough to Queens. Which of these complaint types has the highest request rate there on average?", queens),
+        ("D3", "Set the borough back to All, the problem to Heat / hot water and the map to Violations (heat). Which of these "
                "boroughs has the largest share of orange areas (more violations than expected)?", burden),
     ]
     shown, key = [], {}

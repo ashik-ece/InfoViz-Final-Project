@@ -10,7 +10,7 @@ from src import palette as P
 from src.config import COMPLAINT_TYPES
 from src.data import EPOCH, TYPES, LayerResult
 
-FONT = dict(family="Inter, 'Helvetica Neue', Arial, sans-serif", size=12, color=P.INK)
+FONT = dict(family="Inter, 'Helvetica Neue', Arial, sans-serif", size=13, color=P.INK)
 DIMMED = 0.28                             # opacity of tracts outside the selection
 GEOJSON_URL = "/assets/tracts_simplified.geojson"
 
@@ -58,8 +58,8 @@ def map_figure(res: LayerResult, selected_idx: list[int] | None, tracts: pd.Data
             fig.add_trace(go.Choropleth(
                 z=sub.z, zmin=res.zmin, zmax=res.zmax, colorscale=scale, showscale=first,
                 colorbar=dict(title=dict(text=res.colorbar_title.replace("<br>", " "), font=dict(size=12), side="top"),
-                              tickvals=res.tickvals, ticktext=res.ticktext, orientation="h", thickness=12, len=0.46, x=0.12, y=1.0,
-                              xanchor="left", yanchor="top", tickfont=dict(size=12), outlinewidth=0),
+                              tickvals=res.tickvals, ticktext=res.ticktext, orientation="h", thickness=12, len=0.6, x=0.5, y=1.0,
+                              xanchor="center", yanchor="bottom", tickfont=dict(size=12), outlinewidth=0),
                 name="values", **common))
             first = False
     if available and thin.any():       # a cross on every tract with too little data
@@ -86,7 +86,7 @@ def map_figure(res: LayerResult, selected_idx: list[int] | None, tracts: pd.Data
     pad = 0.01
     fig.update_geos(visible=False, projection_type="mercator", bgcolor="rgba(0,0,0,0)",
                     lonaxis_range=[cen.lon.min() - pad, cen.lon.max() + pad], lataxis_range=[cen.lat.min() - pad, cen.lat.max() + pad])
-    fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), font=FONT, paper_bgcolor="white", showlegend=False,
+    fig.update_layout(margin=dict(l=0, r=0, t=56, b=0), font=FONT, paper_bgcolor="white", showlegend=False,
                       dragmode="select", clickmode="event+select", uirevision=uirev, hoverlabel=dict(font_size=12, align="left"))
     return fig
 
@@ -107,12 +107,12 @@ def calendar_figure(daily: np.ndarray, y0: int, y1: int, title_type: str) -> go.
         fig.add_trace(go.Heatmap(z=z, text=txt, hovertemplate="%{text}<extra></extra>", zmin=0, zmax=zmax,
                                  colorscale=P.SEQUENTIAL, xgap=1, ygap=1, showscale=(r == 1),
                                  colorbar=dict(title=dict(text="Requests<br>per day", font=dict(size=11)), thickness=10, len=0.9,
-                                               tickfont=dict(size=10), outlinewidth=0)), row=r, col=1)
+                                               tickfont=dict(size=11), outlinewidth=0)), row=r, col=1)
         month_starts = [(pd.Timestamp(f"{y}-{m:02d}-01").day_of_year - 1 + jan1_wd) // 7 for m in range(1, 13)]
         fig.update_xaxes(tickvals=month_starts if r == len(years) else [], ticktext=list("JFMAMJJASOND") if r == len(years) else [],
-                         showgrid=False, zeroline=False, row=r, col=1, tickfont=dict(size=10))
+                         showgrid=False, zeroline=False, row=r, col=1, tickfont=dict(size=11))
         fig.update_yaxes(autorange="reversed", tickvals=[0, 2, 4], ticktext=["Mon", "Wed", "Fri"], showgrid=False, zeroline=False,
-                         row=r, col=1, tickfont=dict(size=9))
+                         row=r, col=1, tickfont=dict(size=10))
         fig.add_annotation(xref="paper", yref=f"y{'' if r == 1 else r} domain", x=-0.075, y=0.5, text=f"<b>{y}</b>",
                            showarrow=False, xanchor="right", font=dict(size=11))
     fig.update_layout(margin=dict(l=78, r=10, t=4, b=22), font=FONT, paper_bgcolor="white", plot_bgcolor="white",
@@ -139,8 +139,8 @@ def small_multiples(sel_rates: dict[str, np.ndarray], city_rates: dict[str, np.n
             fig.add_trace(go.Scatter(x=months, y=sel_rates[c][m0:m1], mode="lines", name="Selected tracts", showlegend=show,
                                      line=dict(color=P.SELECTION, width=2.2),
                                      hovertemplate="%{x|%b %Y}: %{y:.0f} per 100k<extra>Selected</extra>"), row=r, col=col)
-    fig.update_yaxes(range=[0, ymax], showgrid=True, gridcolor="#EAEAEA", tickfont=dict(size=10), zeroline=False)
-    fig.update_xaxes(showgrid=False, tickfont=dict(size=10), tickformat="%b" if y0 == y1 else "%Y", dtick="M6" if y0 == y1 else "M12")
+    fig.update_yaxes(range=[0, ymax], showgrid=True, gridcolor="#EAEAEA", tickfont=dict(size=11), zeroline=False)
+    fig.update_xaxes(showgrid=False, tickfont=dict(size=11), tickformat="%b" if y0 == y1 else "%Y", dtick="M6" if y0 == y1 else "M12")
     for i, a in enumerate(fig.layout.annotations):     # left-align panel titles (direct labels)
         axis = fig.layout["xaxis" if i == 0 else f"xaxis{i + 1}"]
         a.update(xanchor="left", x=axis.domain[0], font=dict(size=12))
@@ -167,7 +167,7 @@ def gap_figure(curves: dict, has_selection: bool) -> go.Figure:
     fig = go.Figure()
     if len(curves[2]) < 5:
         fig.add_annotation(text="Too few closed requests to compare", xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False)
-        return fig.update_layout(font=FONT, height=330, paper_bgcolor="white", plot_bgcolor="white")
+        return fig.update_layout(font=FONT, height=290, paper_bgcolor="white", plot_bgcolor="white")
     grid, ref = _time_grid(), _share_closed(curves[2])
     series = [(curves[k], P.TIER[k]["label"], P.TIER[k]["color"], P.TIER[k]["dash"], 2.6) for k in (0, 1)]
     if has_selection:
@@ -196,7 +196,7 @@ def gap_figure(curves: dict, has_selection: bool) -> go.Figure:
                            ax=24 if x < 3 else -24, xanchor="left" if x < 3 else "right", ay=-36 if y >= 0 else 36, font=dict(size=12), bgcolor="rgba(255,255,255,0.9)")
     fig.update_xaxes(title="Time since the request (log scale)", **TIME_TICKS)
     fig.update_yaxes(title="Closed by then, points", range=[-span, span], showgrid=True, gridcolor="#EFEFEF", zeroline=False, tickformat="+d")
-    fig.update_layout(margin=dict(l=60, r=12, t=28, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=330,
+    fig.update_layout(margin=dict(l=60, r=12, t=28, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=290,
                       legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", font=dict(size=12)))
     return fig
 
@@ -222,7 +222,7 @@ def ecdf_figure(curves: dict, has_selection: bool) -> go.Figure:
                       annotation_font=dict(size=10, color=P.MUTED))
     fig.update_xaxes(title="Days to close (log scale)", **TIME_TICKS)
     fig.update_yaxes(title="Share of requests closed", tickformat=".0%", range=[0, 1.02], showgrid=True, gridcolor="#EFEFEF")
-    fig.update_layout(margin=dict(l=60, r=12, t=6, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=330,
+    fig.update_layout(margin=dict(l=60, r=12, t=6, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=290,
                       legend=dict(orientation="v", x=0.99, y=0.03, xanchor="right", yanchor="bottom", bgcolor="rgba(255,255,255,0.9)",
                                   bordercolor="#D0D0D0", borderwidth=1, font=dict(size=11)))
     return fig

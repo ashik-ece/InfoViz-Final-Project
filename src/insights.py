@@ -49,7 +49,8 @@ def furthest(table, scope: np.ndarray, what: str) -> str:
     return f"{what} furthest above expected: {say(ratio.index[-1])}. Furthest below: {say(ratio.index[0])}."
 
 
-def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res) -> list[str]:
+def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res) -> tuple[list[str], list[str]]:
+    """(main points, notes and caveats) for the summary panel."""
     short = COMPLAINT_TYPES[ctype]["short"].lower().replace("rodents", "rodent")
     years = y1 - y0 + 1
     span = f"{y0}" if y0 == y1 else f"{y0}–{y1}"
@@ -62,7 +63,7 @@ def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res) -> list[s
     city_rate = agg.n.to_numpy()[city].sum() / store.pop[city].sum() / years * 1e5
     rate = n / pop / years * 1e5 if pop else float("nan")
     area = (f"The {n_tr} selected tracts" if n_tr != 1 else "The selected tract") if has_sel else where
-    lines = []
+    lines, notes = [], []
 
     what = layer_res.what
     narrowed = has_sel or borough is not None
@@ -79,7 +80,7 @@ def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res) -> list[s
                      f"a year" + ("." if not narrowed else f", against {city_rate:,.0f} citywide."))
         if what:
             basis = "its share of violations" if what == "311 complaints" else "its share of residents"
-            lines.append(f"On the map, a tract’s expected number is the citywide total divided up by {basis}.")
+            notes.append(f"On the map, a tract’s expected number is the citywide total divided up by {basis}.")
     if what and not has_sel:
         line = furthest(layer_res.table, sel_mask, "Neighbourhoods")
         if line:
@@ -95,11 +96,11 @@ def build(store, ctype, y0, y1, borough, sel_mask, has_sel, layer_res) -> list[s
     geo = sum(by_year.get(str(y), [0, 0])[1] for y in range(y0, y1 + 1))
     if tot and geo / tot < 0.93:
         first, last = by_year.get(str(y0), [0, 0]), by_year.get(str(y1), [0, 0])
-        lines.append(f"Data caveat: {1 - geo / tot:.0%} of {short} requests in {span} have no coordinates and cannot be mapped "
+        notes.append(f"Data caveat: {1 - geo / tot:.0%} of {short} requests in {span} have no coordinates and cannot be mapped "
                      f"({1 - first[1] / max(first[0], 1):.0%} missing in {y0}, {1 - last[1] / max(last[0], 1):.0%} in {y1}), so counts and trends are understated.")
     if layer_res.note:
-        lines.append(layer_res.note)
-    return lines
+        notes.append(layer_res.note)
+    return lines, notes
 
 
 def duration(days: float) -> str:
