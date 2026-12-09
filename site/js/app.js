@@ -1,6 +1,6 @@
 // 311 Equity Lens, static version: the same four linked views as app.py, computed in the browser from the
 // pre-aggregated arrays written by src/export_static.py. Mirrors src/data.py, src/figures.py and src/insights.py.
-import { estimateAlpha, histQuantile, percentile, poissonGamma } from "./stats.js";
+import { estimateAlpha, groupRatios, histQuantile, percentile, poissonGamma } from "./stats.js";
 
 const Plotly = window.Plotly;
 const D = "data/";
@@ -23,7 +23,15 @@ const LAYERS = [["propensity", "Complaints filed"], ["response", "Time to close"
   ["gap", "Complaints vs violations (heat)"]];
 const ENCODINGS = [["surprise", "Compared with expected"], ["rate", "Per 100k residents"], ["count", "Raw count"]];
 const ONE_COLOURING = ["response", "gap"];          // layers on which the colouring cannot be changed
-const QUESTIONS = [["wait", "How long do they take?"], ["when", "When do they come in?"], ["other", "What else is reported here?"]];
+const QUESTIONS = [["wait", "How long?"], ["when", "When?"], ["other", "What else?"], ["who", "Who files more?"]];
+const GROUPINGS = {          // src/groups.py
+  income: { name: "By income", tier: "tier", low: "Lowest-income third", mid: "Middle-income third", high: "Highest-income third",
+    lowWho: "tracts in the lowest-income third", highWho: "tracts in the highest-income third", estimate: "A tract's median income" },
+  language: { name: "By language at home", tier: "lang_tier", low: "Fewest limited-English households", mid: "Middle third",
+    high: "Most limited-English households", lowWho: "tracts with the fewest limited-English households",
+    highWho: "tracts with the most limited-English households", estimate: "A tract's share of limited-English households" },
+};
+const GROUP_VIEWS = Object.entries(GROUPINGS).map(([k, g]) => [k, g.name]);
 const RESPONSE_VIEWS = [["gap", "Gap between income groups"], ["curves", "Full curves"]];
 const RESPONSE_HELP = { gap: "Of every 100 requests, how many more (above 0) or fewer (below 0) are closed by each time than in the highest-income third.",
   curves: "Share of requests closed by a given time. Curves further left are faster." };
@@ -80,6 +88,7 @@ async function init() {
   S.streetKm = Float64Array.from(tracts.street_km ?? tracts.pop.map(() => 0));   // a cached older file has no lengths
   S.mapped = Uint8Array.from(tracts.mapped);
   S.tier = Int8Array.from(tracts.tier);
+  S.langTier = Int8Array.from(tracts.lang_tier ?? tracts.tier.map(() => -1));
   S.idxOfGeoid = new Map(tracts.geoid.map((g, i) => [g, i]));
   const epoch = Date.UTC(2019, 0, 1);
   S.yearStart = Object.fromEntries([...S.years, S.years.at(-1) + 1].map((y) => [y, (Date.UTC(y, 0, 1) - epoch) / 864e5]));
@@ -517,6 +526,7 @@ function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res) {
       `(${pct(1 - a[1] / Math.max(a[0], 1))} missing in ${y0}, ${pct(1 - b[1] / Math.max(b[0], 1))} in ${y1}), so counts and trends are understated.`);
   }
   if (res.note) notes.push(res.note);
+  notes.push(standInNote(ctype));
   return { lines, notes };
 }
 
@@ -589,7 +599,82 @@ function exportCsv() {
 }
 
 // ---- controller --------------------------------------------------------------------------------------------------
-const state = { type: "Street Condition", y0: 2019, y1: 2024, boro: "", layer: "propensity", enc: "surprise", pin: "count", resp: "gap", sel: null, clears: 0, selRev: 0 };
+// ---- who files more? (src/groups.py, src/figures.py::who_figure, src/insights.py::who_lines) ---------------------------
+function tractRates(ctype, y0, y1) {
+  const k = S.types.indexOf(ctype), T = S.T, m0 = (y0 - 2019) * 12, m1 = (y1 - 2019 + 1) * 12, years = y1 - y0 + 1, out = new Float64Array(T);
+  for (let i = 0; i < T; i++) {
+    let n = 0;
+    const base = (k * T + i) * 72;
+    for (let m = m0; m < m1; m++) n += S.monthly[base + m];
+    out[i] = S.pop[i] > 0 ? n / S.pop[i] / years * 1e5 : NaN;
+  }
+  return out;
+}
+
+function groupTable(grouping, y0, y1, boro) {
+  const tier = grouping === "income" ? S.tier : S.langTier, scope = scopeMask(boro), rows = [];
+  for (const ctype of S.types) for (const r of groupRatios(tractRates(ctype, y0, y1), tier, scope)) rows.push({ ctype, ...r });
+  return rows;
+}
+
+const WHO_MARKERS = ["circle", "diamond", "square"], WHO_OFFSET = [0.24, 0, -0.24];
+
+function whoFigure(rows, grouping, ctype) {
+  const g = GROUPINGS[grouping], order = S.types, yOf = Object.fromEntries(order.map((c, i) => [c, order.length - 1 - i]));
+  const data = [0, 1, 2].map((k) => {
+    const rs = rows.filter((r) => r.tier === k), label = [g.low, g.mid, g.high][k];
+    return { type: "scatter", mode: "markers", name: label, x: rs.map((r) => r.ratio), y: rs.map((r) => yOf[r.ctype] + WHO_OFFSET[k]),
+      marker: { symbol: WHO_MARKERS[k], size: 9, color: TIER[k].color, line: { color: "white", width: 1 } },
+      error_x: { type: "data", symmetric: false, array: rs.map((r) => r.hi - r.ratio), arrayminus: rs.map((r) => r.ratio - r.lo),
+        color: TIER[k].color, thickness: 1.8, width: 3 },
+      customdata: rs.map((r) => [S.short[r.ctype], r.tracts, r.lo, r.hi, r.median, r.typical]),
+      hovertemplate: "%{customdata[0]}: %{x:.2f}× the typical tract (likely range %{customdata[2]:.2f}–%{customdata[3]:.2f}×)<br>" +
+        "median tract %{customdata[4]:,.0f} vs typical %{customdata[5]:,.0f} requests per 100k a year; %{customdata[1]} tracts<extra>" + escPlotly(label) + "</extra>" };
+  });
+  const ticks = [0.25, 0.5, 1, 2, 4];
+  const lo = Math.min(...rows.map((r) => r.lo), 0.5), hi = Math.max(...rows.map((r) => r.hi), 2);
+  return { data, layout: {
+    font: FONT, height: 330, paper_bgcolor: "white", plot_bgcolor: "white", margin: { l: 120, r: 12, t: 34, b: 48 },
+    legend: { orientation: "h", x: 0, y: 1.13, yanchor: "bottom", font: { size: 12 } },
+    shapes: [{ type: "rect", xref: "paper", x0: 0, x1: 1, yref: "y", y0: yOf[ctype] - 0.5, y1: yOf[ctype] + 0.5, fillcolor: "#EEF0F2", line: { width: 0 }, layer: "below" },
+      { type: "line", xref: "x", x0: 1, x1: 1, yref: "paper", y0: 0, y1: 1, line: { color: CITY_GREY, width: 1.6, dash: "dot" } }],
+    xaxis: { type: "log", range: [Math.log10(lo / 1.15), Math.log10(hi * 1.15)], tickvals: ticks, ticktext: ticks.map((t) => `${t}×`),
+      title: { text: "Requests per resident, relative to the typical tract (log scale)" }, showgrid: true, gridcolor: "#EFEFEF", zeroline: false },
+    yaxis: { tickvals: order.map((c) => yOf[c]), ticktext: order.map((c) => (c === ctype ? `<b>${S.short[c]}</b>` : S.short[c])),
+      range: [-0.6, order.length - 0.4], showgrid: false, zeroline: false },
+    annotations: [
+      { x: 0, xref: "x", y: 1, yref: "paper", text: "◀ fewer than typical", showarrow: false, xanchor: "right", yanchor: "bottom", xshift: -2, font: { size: 12, color: MUTED } },
+      { x: 1, xref: "paper", y: 1, yref: "paper", text: "more than typical ▶", showarrow: false, xanchor: "right", yanchor: "bottom", font: { size: 12, color: MUTED } }],
+  } };
+}
+
+const times = (x) => `${x.toFixed(2)}×`;
+
+function whoLines(rows, grouping, ctype) {
+  const g = GROUPINGS[grouping], mine = rows.filter((r) => r.ctype === ctype);
+  const short = S.short[ctype].toLowerCase().replace("rodents", "rodent");
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const part = (r, who) => `${who} file ${times(r.ratio)} (${times(r.lo)}–${times(r.hi)}${r2(r.lo) <= 1 && 1 <= r2(r.hi) ? ", not clearly different from the typical tract" : ""})`;
+  const lines = [`Requests per resident for ${short}, compared with the typical tract: ${part(mine[2], g.highWho)}; ${part(mine[0], g.lowWho)}.`];
+  const width = Object.fromEntries(S.types.map((c) => { const v = rows.filter((r) => r.ctype === c).map((r) => r.ratio); return [c, Math.max(...v) / Math.min(...v)]; }));
+  const big = S.types.reduce((a, b) => (width[b] > width[a] ? b : a)), small = S.types.reduce((a, b) => (width[b] < width[a] ? b : a));
+  const name = (c) => S.short[c].toLowerCase();
+  lines.push(`Across the six problems, the gap between the thirds is widest for ${name(big)} (${width[big].toFixed(1)}×) and narrowest for ${name(small)} (${width[small].toFixed(1)}×).`);
+  const trust = S.meta.grouping_trust[grouping], u = trust.types[S.short[ctype]];
+  const share = Math.round(trust.share_changing_third * 100);
+  const trustLine = `${g.estimate} is a survey estimate with a margin of error. Redrawing every tract within it moves about ${share}% of tracts to a neighbouring third. ` +
+    `For ${short} requests (2019–2024, whole city) the top third's rate over the bottom third's is ${times(u.high_over_low)} as published and between ${times(u.range[0])} and ${times(u.range[1])} across the redraws.`;
+  return { lines, trustLine };
+}
+
+function standInNote(ctype) {
+  const c = S.meta.need_check, pct = (v) => `${(v * 100).toFixed(1)}%`;
+  if (ctype === HEAT) return `Stand-in for need: HPD violations. ${pct(c.near)} follow a 311 heat request at the same lot within 14 days, against ${pct(c.before)} in the same window a year earlier, so they mostly confirm complaints and are not an independent measure.`;
+  if (ctype === "Street Condition") return "No independent measure of need exists for street conditions. Street length stands in as a second denominator, because streets matter as much as residents (see the street line above).";
+  return "No independent measure of need exists for this problem. The map compares requests with residents only, so it cannot say whether a difference comes from conditions or from reporting.";
+}
+
+const state = { type: "Street Condition", y0: 2019, y1: 2024, boro: "", layer: "propensity", enc: "surprise", pin: "count", resp: "gap", group: "income", sel: null, clears: 0, selRev: 0 };
 let renderToken = 0;
 
 function buildControls() {
@@ -605,6 +690,8 @@ function buildControls() {
   radios("f-enc", "enc", ENCODINGS, state.enc);
   radios("f-resp", "resp", RESPONSE_VIEWS, state.resp);
   $("f-resp").onchange = (e) => { state.resp = e.target.value; render(); };
+  radios("f-group", "group", GROUP_VIEWS, state.group);
+  $("f-group").onchange = (e) => { state.group = e.target.value; render(); };
 
   $("f-type").onchange = (e) => { state.type = e.target.value; render(); };
   $("f-y0").onchange = (e) => { state.y0 = +e.target.value; if (state.y1 < state.y0) { state.y1 = state.y0; $("f-y1").value = state.y1; } render(); };
@@ -711,6 +798,7 @@ async function render() {
   const sm = smallMultiples(monthlyRates(selMask), monthlyRates(S.mapped), y0, y1, ctype, hasSel || !!boro);
   const hists = ecdfHists(agg, selMask, scope);
   const ec = state.resp === "gap" ? gapFigure(hists, hasSel) : ecdfFigure(hists, hasSel);
+  const whoRows = groupTable(state.group, y0, y1, boro), who = whoFigure(whoRows, state.group, ctype);
   if (token !== renderToken) return;
 
   await Promise.all([
@@ -718,6 +806,7 @@ async function render() {
     Plotly.react("cal", cal.data, cal.layout, { ...PLOT_CFG, displayModeBar: false }),
     Plotly.react("sm", sm.data, sm.layout, { ...PLOT_CFG, displayModeBar: false }),
     Plotly.react("ecdf", ec.data, ec.layout, { ...PLOT_CFG, displayModeBar: false }),
+    Plotly.react("who", who.data, who.layout, { ...PLOT_CFG, displayModeBar: false }),
   ]);
   $("map-title").textContent = res.headline;
   let peak = S.yearStart[y0]; for (let d = peak + 1; d < daily.length; d++) if (daily[d] > daily[peak]) peak = d;
@@ -730,6 +819,10 @@ async function render() {
   $("waits").replaceChildren(...responseLines(hists, hasSel).map((t) => el("li", { text: t })));
   $("chips").replaceChildren(el("span", { class: "chip", text: hasSel ? `${sum(selMask)} ${sum(selMask) === 1 ? "tract" : "tracts"} selected` : "Nothing selected" }));
   $("resp-help").textContent = RESPONSE_HELP[state.resp];
+  const wl = whoLines(whoRows, state.group, ctype);
+  $("who-title").textContent = `${short}: who files more than the typical tract?`;
+  $("who-lines").replaceChildren(...wl.lines.map((t) => el("li", { text: t })));
+  $("who-trust").replaceChildren(el("b", { text: "How far to trust the thirds. " }), wl.trustLine);
   setTable(res, selMask);
 }
 

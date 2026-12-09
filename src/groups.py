@@ -19,10 +19,14 @@ import numpy as np
 from src.data import TYPES
 
 GROUPINGS = {
-    "income": {"tier": "tier", "name": "Income", "low": "Lowest-income third", "mid": "Middle-income third",
-               "high": "Highest-income third", "of": "income"},
-    "language": {"tier": "lang_tier", "name": "Language", "low": "Fewest limited-English households",
-                 "mid": "Middle third", "high": "Most limited-English households", "of": "limited-English households"},
+    "income": {"tier": "tier", "name": "By income", "low": "Lowest-income third", "mid": "Middle-income third",
+               "high": "Highest-income third", "low_who": "tracts in the lowest-income third",
+               "high_who": "tracts in the highest-income third", "estimate": "A tract's median income"},
+    "language": {"tier": "lang_tier", "name": "By language at home", "low": "Fewest limited-English households",
+                 "mid": "Middle third", "high": "Most limited-English households",
+                 "low_who": "tracts with the fewest limited-English households",
+                 "high_who": "tracts with the most limited-English households",
+                 "estimate": "A tract's share of limited-English households"},
 }
 Z95 = 1.96
 
@@ -46,20 +50,24 @@ def tract_rates(store, ctype: str, y0: int, y1: int) -> np.ndarray:
     return np.where(pop > 0, n / np.where(pop > 0, pop, 1) / (y1 - y0 + 1) * 1e5, np.nan)
 
 
+def group_ratios(rate: np.ndarray, tier: np.ndarray, scope: np.ndarray) -> list[dict]:
+    """Median tract rate of each third relative to the median tract in scope, with 95% intervals (tracts in scope only)."""
+    scope = scope & (tier >= 0) & np.isfinite(rate)
+    typical = float(np.median(rate[scope]))
+    rows = []
+    for k in range(3):
+        m, lo, hi = median_ci(rate[scope & (tier == k)])
+        rows.append({"tier": k, "tracts": int((scope & (tier == k)).sum()), "typical": typical, "median": m,
+                     "ratio": m / typical if typical > 0 else math.nan, "lo": lo / typical if typical > 0 else math.nan,
+                     "hi": hi / typical if typical > 0 else math.nan})
+    return rows
+
+
 def group_table(store, grouping: str, y0: int, y1: int, borough: str | None) -> list[dict]:
     """One row per (problem type, third): median tract rate relative to the typical tract, with a 95% interval."""
     tier = getattr(store, "tier" if grouping == "income" else "lang_tier")
-    scope = store.scope_mask(borough) & (tier >= 0)
-    rows = []
-    for ctype in TYPES:
-        rate = tract_rates(store, ctype, y0, y1)
-        city = float(np.median(rate[scope]))
-        for k in range(3):
-            m, lo, hi = median_ci(rate[scope & (tier == k)])
-            rows.append({"ctype": ctype, "tier": k, "tracts": int((scope & (tier == k)).sum()), "typical": city,
-                         "median": m, "ratio": m / city if city > 0 else math.nan,
-                         "lo": lo / city if city > 0 else math.nan, "hi": hi / city if city > 0 else math.nan})
-    return rows
+    scope = store.scope_mask(borough)
+    return [{"ctype": ctype, **row} for ctype in TYPES for row in group_ratios(tract_rates(store, ctype, y0, y1), tier, scope)]
 
 
 def thirds(values: np.ndarray, ok: np.ndarray) -> np.ndarray:

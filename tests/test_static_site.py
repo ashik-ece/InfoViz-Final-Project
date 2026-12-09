@@ -86,3 +86,37 @@ def test_js_stats_match_python():
         np.testing.assert_allclose(js[key], py[key], rtol=1e-7, atol=1e-9)
     for key in ("lo", "hi"):
         np.testing.assert_allclose(js[key], py[key], rtol=2e-3)
+
+
+def test_static_tracts_carry_both_groupings_and_the_trust_numbers(meta):
+    tracts = json.loads((DATA / "tracts.json").read_text())
+    tr = pd.read_parquet(PROCESSED / "tracts.parquet")
+    assert tracts["lang_tier"] == tr.lang_tier.astype(int).tolist()
+    assert tracts["tier"] == tr.income_tier.astype(int).tolist()
+    found = json.loads((PROCESSED / "findings.json").read_text())["groups_against_the_median"]
+    for g in ("income", "language"):
+        assert meta["grouping_trust"][g]["share_changing_third"] == found[g]["share_changing_third_in_a_redraw"]
+        assert set(meta["grouping_trust"][g]["types"]) == set(found[g]["types"])
+    assert 0.8 < meta["need_check"]["near"] < 1 and meta["need_check"]["before"] < meta["need_check"]["near"]
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js not installed")
+def test_js_group_ratios_match_python():
+    from src.groups import group_ratios
+    rng = np.random.default_rng(11)
+    n = 700
+    rate = rng.gamma(2, 150, n)
+    rate[:15] = np.nan                                  # tracts without population
+    tier = rng.integers(-1, 3, n)
+    scope = rng.random(n) > 0.2
+    py = group_ratios(rate, tier, scope)
+    script = ("import {groupRatios} from '" + (ROOT / "site" / "js" / "stats.js").as_uri() + "';"
+              "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const {rate,tier,scope}=JSON.parse(s);"
+              "console.log(JSON.stringify(groupRatios(rate.map(v=>v===null?NaN:v),tier,scope)));});")
+    out = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True,
+                         input=json.dumps({"rate": [None if np.isnan(v) else v for v in rate], "tier": tier.tolist(), "scope": scope.astype(int).tolist()}))
+    js = json.loads(out.stdout)
+    for a, b in zip(py, js):
+        assert a["tracts"] == b["tracts"]
+        for key in ("typical", "median", "ratio", "lo", "hi"):
+            assert b[key] == pytest.approx(a[key], rel=1e-12)

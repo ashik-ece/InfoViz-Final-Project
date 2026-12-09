@@ -7,7 +7,7 @@ One screen, one view per question (Shneiderman: overview -> zoom/filter -> detai
   map      where are requests unusual?  (choropleth of census tracts)   <- brush / lasso / click to select tracts
   summary  the same answer in words, with observed and expected counts
   tabs     how long do they take? (response gap or ECDF by income third)  |  when do they come in? (calendar heatmap)
-           |  what else is reported here? (six small multiples)
+           |  what else is reported here? (six small multiples)  |  who files more? (income or language thirds vs the typical tract)
 The summary and tabs follow the filter bar and the tract selection made on the map.
 """
 from __future__ import annotations
@@ -18,7 +18,9 @@ import numpy as np
 import pandas as pd
 from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html, no_update
 
-from src import figures, insights
+from functools import lru_cache
+
+from src import figures, groups, insights
 from src.config import BOROUGHS, COMPLAINT_TYPES, YEARS
 from src.data import get_store
 
@@ -30,12 +32,19 @@ LAYERS = [("propensity", "Complaints filed"), ("response", "Time to close"), ("b
           ("gap", "Complaints vs violations (heat)")]
 ENCODINGS = [("surprise", "Compared with expected"), ("rate", "Per 100k residents"), ("count", "Raw count")]
 ONE_COLOURING = ("response", "gap")          # layers on which the colouring cannot be changed
-QUESTIONS = [("wait", "How long do they take?"), ("when", "When do they come in?"), ("other", "What else is reported here?")]
+QUESTIONS = [("wait", "How long?"), ("when", "When?"), ("other", "What else?"), ("who", "Who files more?")]
+GROUP_VIEWS = [(k, v["name"]) for k, v in groups.GROUPINGS.items()]
 RESPONSE_VIEWS = [("gap", "Gap between income groups"), ("curves", "Full curves")]
 RESPONSE_HELP = {"gap": "Of every 100 requests, how many more (above 0) or fewer (below 0) are closed by each time than in the "
                         "highest-income third.",
                  "curves": "Share of requests closed by a given time. Curves further left are faster."}
 PLOT = {"displaylogo": False, "displayModeBar": False}
+
+
+@lru_cache(maxsize=None)
+def grouping_trust(grouping: str) -> dict:
+    """How far the thirds move within the ACS margins of error (whole city, 2019-2024; independent of the filters)."""
+    return groups.grouping_uncertainty(store, grouping)
 
 
 def radios(rid, options, value, className="radio"):
@@ -111,6 +120,15 @@ app.layout = html.Div(className="app", children=[
                     html.P("Requests per 100k residents per month, identical axes in every panel.", className="sub"),
                     dcc.Graph(id="sm", config=PLOT),
                 ]),
+                html.Div(id="q-who", className="pane off", children=[
+                    html.H2(id="who-title"),
+                    html.P("Each mark is the median tract in one third of tracts, divided by the median tract in view (the typical tract). "
+                           "Bars are the likely range. Uses the problem, years and borough above.", className="sub"),
+                    radios("f-group", GROUP_VIEWS, "income"),
+                    html.Ul(id="who-lines", className="answer"),
+                    dcc.Graph(id="who", config=PLOT),
+                    html.P(id="who-trust", className="trust"),
+                ]),
             ]),
         ]),
     ]),
@@ -135,6 +153,10 @@ app.layout = html.Div(className="app", children=[
                     "Raw count and per-resident maps use green because they have no “expected” midpoint."),
             html.Li("Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower). "
                     "Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them."),
+            html.Li("The “Who files more?” tab splits tracts into thirds by income or by the share of households with limited English, and "
+                    "compares the median tract in each third with the typical tract. Bars are the likely range of that median. Both groupings come from survey "
+                    "estimates with margins of error, so the tab also says how many tracts could change third. The two groupings overlap (rank correlation "
+                    "−0.54), so neither explains a difference on its own."),
             html.Li("Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these "
                     "violations follow a 311 heat request at the same lot within 14 days. Violations are therefore not an independent measure of need, and the "
                     "complaints-vs-violations layer shows where complaints lead to a violation more or less often than average."),
@@ -186,7 +208,8 @@ def compare_buttons(pinned, shown, layer):
     return label, fixed or pinned == shown, fixed or pinned == shown, options
 
 
-@app.callback(Output("q-wait", "className"), Output("q-when", "className"), Output("q-other", "className"), Input("f-q", "value"))
+@app.callback(Output("q-wait", "className"), Output("q-when", "className"), Output("q-other", "className"), Output("q-who", "className"),
+              Input("f-q", "value"))
 def show_question(question):
     return tuple("pane" if key == question else "pane off" for key, _ in QUESTIONS)
 
@@ -194,6 +217,18 @@ def show_question(question):
 @app.callback(Output("f-nta", "options"), Input("f-boro", "value"))
 def neighbourhood_options(boro):
     return store.neighbourhoods(None if boro == "all" else boro)
+
+
+@app.callback(Output("who", "figure"), Output("who-title", "children"), Output("who-lines", "children"), Output("who-trust", "children"),
+              Input("f-type", "value"), Input("f-years", "value"), Input("f-boro", "value"), Input("f-group", "value"))
+def who_files(ctype, years, boro, grouping):
+    y0, y1 = years
+    borough = None if boro == "all" else boro
+    rows = groups.group_table(store, grouping, y0, y1, borough)
+    short = COMPLAINT_TYPES[ctype]["short"]
+    lines = insights.who_lines(rows, grouping, ctype, grouping_trust(grouping), COMPLAINT_TYPES)
+    return (figures.who_figure(rows, grouping, ctype, COMPLAINT_TYPES), f"{short}: who files more than the typical tract?",
+            [html.Li(t) for t in lines[:-1]], [html.B("How far to trust the thirds. "), lines[-1]])
 
 
 @app.callback(

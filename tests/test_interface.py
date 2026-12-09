@@ -65,3 +65,25 @@ def test_gap_chart_keeps_small_gaps_small():
     fig = figures.gap_figure(curves, False)
     assert tuple(fig.layout.yaxis.range) == (-figures.GAP_FLOOR, figures.GAP_FLOOR)
     assert [t.name for t in fig.data] == [P.TIER[0]["label"], P.TIER[1]["label"]]
+
+
+def test_who_files_tab_names_the_typical_tract_and_the_limits_of_the_groups(store):
+    from src import groups
+    from src.config import COMPLAINT_TYPES
+    for grouping in groups.GROUPINGS:
+        rows = groups.group_table(store, grouping, 2019, 2024, None)
+        fig = figures.who_figure(rows, grouping, "Street Condition", COMPLAINT_TYPES)
+        assert [t.name for t in fig.data] == [groups.GROUPINGS[grouping][k] for k in ("low", "mid", "high")]
+        assert all(len(t.x) == len(COMPLAINT_TYPES) for t in fig.data)
+        lines = insights.who_lines(rows, grouping, "Street Condition", groups.grouping_uncertainty(store, grouping, draws=20), COMPLAINT_TYPES)
+        assert "typical tract" in lines[0] and "×" in lines[0]
+        assert "survey estimate" in lines[2] and "margin of error" in lines[2]
+
+
+def test_every_problem_says_what_stands_in_for_need(store):
+    heat = insights.stand_in_note("HEAT/HOT WATER", store.need_check)
+    assert "HPD violations" in heat and "not an independent measure" in heat
+    assert "90.5%" in heat and "25.5%" in heat
+    for ctype in ("Noise - Residential", "Illegal Parking", "Rodent", "Water System"):
+        assert "No independent measure of need" in insights.stand_in_note(ctype, store.need_check)
+    assert "Street length stands in" in insights.stand_in_note("Street Condition", store.need_check)

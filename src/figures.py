@@ -9,6 +9,7 @@ from plotly.subplots import make_subplots
 from src import palette as P
 from src.config import COMPLAINT_TYPES
 from src.data import EPOCH, TYPES, LayerResult
+from src.groups import GROUPINGS
 
 FONT = dict(family="Inter, 'Helvetica Neue', Arial, sans-serif", size=13, color=P.INK)
 DIMMED = 0.28                             # opacity of tracts outside the selection
@@ -225,4 +226,49 @@ def ecdf_figure(curves: dict, has_selection: bool) -> go.Figure:
     fig.update_layout(margin=dict(l=60, r=12, t=6, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=290,
                       legend=dict(orientation="v", x=0.99, y=0.03, xanchor="right", yanchor="bottom", bgcolor="rgba(255,255,255,0.9)",
                                   bordercolor="#D0D0D0", borderwidth=1, font=dict(size=11)))
+    return fig
+
+
+WHO_MARKERS = {0: "circle", 1: "diamond", 2: "square"}
+WHO_OFFSET = {0: 0.24, 1: 0.0, 2: -0.24}
+
+
+def who_figure(rows: list[dict], grouping: str, ctype: str, ctypes: dict) -> go.Figure:
+    """Median tract in each third relative to the typical tract, for every problem; the chosen problem is highlighted.
+
+    x is a ratio on a log axis (so 0.5x and 2x are equally far from 1x); bars are the 95% interval of the median.
+    """
+    g = GROUPINGS[grouping]
+    order = list(ctypes)
+    y_of = {c: len(order) - 1 - i for i, c in enumerate(order)}
+    fig = go.Figure()
+    fig.add_shape(type="rect", xref="paper", x0=0, x1=1, yref="y", y0=y_of[ctype] - 0.5, y1=y_of[ctype] + 0.5,
+                  fillcolor="#EEF0F2", line_width=0, layer="below")
+    fig.add_vline(x=1, line=dict(color=P.CITY_GREY, width=1.6, dash="dot"))
+    for k in (0, 1, 2):
+        rs = [r for r in rows if r["tier"] == k]
+        spec = P.TIER[k]
+        label = g["low"] if k == 0 else g["mid"] if k == 1 else g["high"]
+        fig.add_trace(go.Scatter(
+            x=[r["ratio"] for r in rs], y=[y_of[r["ctype"]] + WHO_OFFSET[k] for r in rs], mode="markers", name=label,
+            marker=dict(symbol=WHO_MARKERS[k], size=9, color=spec["color"], line=dict(color="white", width=1)),
+            error_x=dict(type="data", symmetric=False, array=[r["hi"] - r["ratio"] for r in rs], arrayminus=[r["ratio"] - r["lo"] for r in rs],
+                         color=spec["color"], thickness=1.8, width=3),
+            customdata=[[ctypes[r["ctype"]]["short"], r["tracts"], r["lo"], r["hi"], r["median"], r["typical"]] for r in rs],
+            hovertemplate="%{customdata[0]}: %{x:.2f}× the typical tract (likely range %{customdata[2]:.2f}–%{customdata[3]:.2f}×)<br>"
+                          "median tract %{customdata[4]:,.0f} vs typical %{customdata[5]:,.0f} requests per 100k a year; "
+                          "%{customdata[1]} tracts<extra>" + label + "</extra>"))
+    ticks = [0.25, 0.5, 1, 2, 4]
+    lo = min(min(r["lo"] for r in rows), 0.5)
+    hi = max(max(r["hi"] for r in rows), 2)
+    fig.update_xaxes(type="log", range=[np.log10(lo / 1.15), np.log10(hi * 1.15)], tickvals=ticks, ticktext=[f"{t:g}×" for t in ticks],
+                     title="Requests per resident, relative to the typical tract (log scale)", showgrid=True, gridcolor="#EFEFEF", zeroline=False)
+    fig.update_yaxes(tickvals=[y_of[c] for c in order], ticktext=[("<b>" + ctypes[c]["short"] + "</b>") if c == ctype else ctypes[c]["short"] for c in order],
+                     range=[-0.6, len(order) - 0.4], showgrid=False, zeroline=False)
+    fig.add_annotation(x=0, xref="x", y=1.0, yref="paper", text="◀ fewer than typical", showarrow=False, xanchor="right", yanchor="bottom",
+                       xshift=-2, font=dict(size=12, color=P.MUTED))
+    fig.add_annotation(x=1, xref="paper", y=1.0, yref="paper", text="more than typical ▶", showarrow=False, xanchor="right", yanchor="bottom",
+                       font=dict(size=12, color=P.MUTED))
+    fig.update_layout(margin=dict(l=120, r=12, t=34, b=48), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=330,
+                      legend=dict(orientation="h", x=0, y=1.13, yanchor="bottom", font=dict(size=12)))
     return fig

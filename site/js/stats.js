@@ -124,3 +124,30 @@ export function histQuantile(h, edges, q) {
   }
   return edges[h.length];
 }
+
+
+// ---- comparing groups of tracts with the typical tract (src/groups.py) --------------------------------------------
+// Median and its distribution-free 95% interval from order statistics (1-based ranks n/2 -/+ 1.96*sqrt(n)/2).
+export function medianCI(values) {
+  const x = Float64Array.from(values).sort();
+  const n = x.length;
+  if (!n) return [NaN, NaN, NaN];
+  const half = 1.96 * Math.sqrt(n) / 2;
+  const lo = Math.max(1, Math.floor(n / 2 - half)), hi = Math.min(n, Math.ceil(1 + n / 2 + half));
+  const mid = n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2;
+  return [mid, x[lo - 1], x[hi - 1]];
+}
+
+// One entry per third: median tract rate over the median tract in scope. `scope` is 0/1 per tract, `tier` is -1, 0, 1 or 2.
+export function groupRatios(rate, tier, scope) {
+  const ok = (i) => scope[i] && tier[i] >= 0 && Number.isFinite(rate[i]);
+  const all = [];
+  for (let i = 0; i < rate.length; i++) if (ok(i)) all.push(rate[i]);
+  const typical = medianCI(all)[0];
+  return [0, 1, 2].map((k) => {
+    const v = [];
+    for (let i = 0; i < rate.length; i++) if (ok(i) && tier[i] === k) v.push(rate[i]);
+    const [m, lo, hi] = medianCI(v);
+    return { tier: k, tracts: v.length, typical, median: m, ratio: m / typical, lo: lo / typical, hi: hi / typical };
+  });
+}
