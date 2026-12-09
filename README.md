@@ -5,7 +5,7 @@ NYU Tandon, CS-GY 6313 Information Visualization, final project (Ashik M John).
 
 **Live demo: <https://ashik-ece.github.io/InfoViz-Final-Project/>** (static version, runs in the browser; no install).
 
-A Python / Plotly Dash dashboard with four linked views. A raw count of 311 requests is a poor guide to where problems are; this tool
+A Python / Plotly Dash dashboard of linked views, one per question: where, how long, when, and what else. A raw count of 311 requests is a poor guide to where problems are; this tool
 shows **what residents report** relative to population, **what inspectors confirmed** (HPD violations) and **how fast agencies respond**.
 
 ![dashboard](docs/screenshots/04_heat_complaints_vs_violations_full_dashboard.jpg)
@@ -21,7 +21,7 @@ python app.py                                              # open http://127.0.0
 If port 8050 is busy, run `PORT=8051 python app.py`.
 
 ## Static web version (GitHub Pages)
-`site/` is a browser-only port of the dashboard with the same views, layers, encodings, linked brushing, insight panel and
+`site/` is a browser-only port of the dashboard with the same views, layers, encodings, linked brushing, summary and
 CSV table. It does not need a Python server. `python -m src.export_static` (or `make site`) pre-aggregates the 6.1M requests
 into about 5 MB of compressed arrays in `site/data/`. `site/js/app.js` recomputes the Poisson-Gamma surprise and every view
 from those arrays, using `site/js/stats.js`, a port of `src/stats.py` that `tests/test_static_site.py` checks against the Python results.
@@ -31,12 +31,12 @@ Preview it locally with `make serve-site`. Each push to `main` that changes `sit
 `.github/workflows/pages.yml`.
 
 ## Using it
-1. **Filter bar:** complaint type, years (2019-2024), borough, **layer** (Propensity, Burden, Response, Complaints vs violations) and **map encoding** (Bayesian surprise, rate per 100k, raw count).
-2. **Brush the map** (box or lasso tool in the plot toolbar, or click tracts), or type a name into **Find a neighbourhood**: the calendar (B), the six small multiples (C), the response-time ECDFs (D), the insight panel and the data table all switch to the selected tracts. "Clear selection" resets.
-3. **Compare encodings:** switch *Raw count -> Rate -> Surprise* on the same complaint type and watch the hot spots move.
-4. The **insight panel** writes the numbers in words (rate vs city, median and 90th-percentile response gap by income third, data caveats). The **data table** (export CSV) repeats the map values, so nothing depends on colour or hover alone.
+1. **Pick a problem** (complaint type), and if you like, years or a borough. The map shows where requests are unusual: orange tracts ask more often than their population predicts, purple tracts less often, grey with × means too little data to judge.
+2. **Change the map** with the controls on it: *Show* (complaints filed, time to close, violations, complaints vs violations) and *Colour by* (compared with expected, per 100k residents, raw count). **Pin** one colouring and **Flick** (or press F) to swap between two without losing zoom or selection.
+3. **Select** by clicking tracts, dragging a box or lasso, or typing a name into **Find a neighbourhood**. *In plain words* then gives the observed and expected counts, and the tabs follow the selection: **how long** requests take (gap between income thirds, or full curves), **when** they come in (calendar) and **what else** is reported there (six complaint types).
+4. The **data table** (export CSV) repeats the map values with observed and expected counts, so nothing depends on colour or hover alone.
 
-Example: *Street condition, Propensity, Bayesian surprise*: Staten Island and eastern Queens are orange (more requests than population predicts), the Bronx and central Brooklyn purple (fewer). Requests per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest, but per km of street the difference is only 1.15x, because higher-income tracts have more street per resident. *Heat / hot water* shows the opposite sign, and a further layer compares heat complaints with HPD violations.
+Example: *Street condition, compared with expected*: Staten Island and eastern Queens are orange, the Bronx and central Brooklyn purple. Requests per 100k residents rise from 442 in the lowest-income third of tracts to 899 in the highest, but per km of street the difference is only 1.15x, because higher-income tracts have more street per resident. *Heat / hot water* shows the opposite sign, and a further layer compares heat complaints with HPD violations.
 
 ## User study
 A timed, browser-only study compares the raw-count, rate and surprise maps (error rate and time), then runs three
@@ -56,7 +56,7 @@ result figures.) No API keys are needed. `data/raw/` is git-ignored; `data/proce
 
 ## Project layout
 ```
-app.py                   Dash layout and callbacks
+app.py                   Dash layout and callbacks (assets/ holds its stylesheet and the F-key shortcut)
 src/config.py            complaint types, years, thresholds
 src/fetch_*.py           downloaders (resumable)
 src/build_dataset.py     cleaning, tract assignment, aggregation, quality_report.json
@@ -81,8 +81,8 @@ abstract/                Phase A abstract (LaTeX)
 ## Tests and checks
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q            # 42 tests (the JS checks need Node.js)
-python check_accessibility.py  # palette contrast, greyscale and CVD simulation
+python -m pytest -q            # 48 tests (the JS checks need Node.js)
+python check_accessibility.py  # palette contrast, greyscale and colour-vision simulations
 ```
 
 ## Data sources

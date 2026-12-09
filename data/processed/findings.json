@@ -22,42 +22,78 @@
    "rank_correlation_count_rate": 0.85,
    "top100_shared_count_rate": 52,
    "top100_shared_count_surprise": 67,
-   "top100_shared_rate_surprise": 84
+   "top100_shared_rate_surprise": 84,
+   "rank_correlation_surprise_rate": 0.82,
+   "rank_correlation_surprise_strength_expected": 0.71,
+   "top100_expected_vs_median": {
+    "rate": 1.09,
+    "surprise": 1.32
+   }
   },
   "Heat / hot water": {
    "rank_correlation_count_population": 0.47,
    "rank_correlation_count_rate": 0.94,
    "top100_shared_count_rate": 58,
    "top100_shared_count_surprise": 69,
-   "top100_shared_rate_surprise": 89
+   "top100_shared_rate_surprise": 89,
+   "rank_correlation_surprise_rate": 0.56,
+   "rank_correlation_surprise_strength_expected": 0.72,
+   "top100_expected_vs_median": {
+    "rate": 1.11,
+    "surprise": 1.28
+   }
   },
   "Illegal parking": {
    "rank_correlation_count_population": 0.34,
    "rank_correlation_count_rate": 0.79,
    "top100_shared_count_rate": 55,
    "top100_shared_count_surprise": 61,
-   "top100_shared_rate_surprise": 94
+   "top100_shared_rate_surprise": 94,
+   "rank_correlation_surprise_rate": 0.82,
+   "rank_correlation_surprise_strength_expected": 0.48,
+   "top100_expected_vs_median": {
+    "rate": 0.71,
+    "surprise": 0.75
+   }
   },
   "Street condition": {
    "rank_correlation_count_population": 0.31,
    "rank_correlation_count_rate": 0.74,
    "top100_shared_count_rate": 40,
    "top100_shared_count_surprise": 44,
-   "top100_shared_rate_surprise": 92
+   "top100_shared_rate_surprise": 92,
+   "rank_correlation_surprise_rate": 0.93,
+   "rank_correlation_surprise_strength_expected": 0.39,
+   "top100_expected_vs_median": {
+    "rate": 0.6,
+    "surprise": 0.68
+   }
   },
   "Rodents": {
    "rank_correlation_count_population": 0.52,
    "rank_correlation_count_rate": 0.86,
    "top100_shared_count_rate": 56,
    "top100_shared_count_surprise": 71,
-   "top100_shared_rate_surprise": 85
+   "top100_shared_rate_surprise": 85,
+   "rank_correlation_surprise_rate": 0.66,
+   "rank_correlation_surprise_strength_expected": 0.68,
+   "top100_expected_vs_median": {
+    "rate": 1.07,
+    "surprise": 1.2
+   }
   },
   "Water system": {
    "rank_correlation_count_population": 0.45,
    "rank_correlation_count_rate": 0.7,
    "top100_shared_count_rate": 35,
    "top100_shared_count_surprise": 50,
-   "top100_shared_rate_surprise": 85
+   "top100_shared_rate_surprise": 85,
+   "rank_correlation_surprise_rate": 0.93,
+   "rank_correlation_surprise_strength_expected": 0.54,
+   "top100_expected_vs_median": {
+    "rate": 0.67,
+    "surprise": 0.88
+   }
   }
  },
  "requests_per_100k_by_income": {

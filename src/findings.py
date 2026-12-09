@@ -44,12 +44,19 @@ def count_versus_population(store: Store) -> dict:
         top = {e: set(t.nlargest(TOP, "z").idx) for e, t in table.items()}
         # the surprise map is clipped for colour, so rank hot spots by the unclipped value
         top["surprise"] = set(table["surprise"].nlargest(TOP, "surprise").idx)
+        full = table["surprise"]
+        rate, expected = table["rate"].z, full.set_index("idx").exp
         out[COMPLAINT_TYPES[c]["short"]] = {
             "rank_correlation_count_population": round(float(count.corr(pop, method="spearman")), 2),
             "rank_correlation_count_rate": round(float(count.corr(table["rate"].z, method="spearman")), 2),
             "top100_shared_count_rate": len(top["count"] & top["rate"]),
             "top100_shared_count_surprise": len(top["count"] & top["surprise"]),
             "top100_shared_rate_surprise": len(top["rate"] & top["surprise"]),
+            "rank_correlation_surprise_rate": round(float(full.surprise.corr(rate, method="spearman")), 2),
+            "rank_correlation_surprise_strength_expected": round(float(full.surprise.abs().corr(full.exp, method="spearman")), 2),
+            # median expected count (a stand-in for population) of the hot spots, relative to the median tract
+            "top100_expected_vs_median": {e: round(float(expected.loc[list(top[e])].median() / expected.median()), 2)
+                                          for e in ("rate", "surprise")},
         }
     return out
 

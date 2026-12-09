@@ -24,6 +24,7 @@ def _summary(values: list[float]) -> str:
 
 def main() -> None:
     load_ms, app = _ms(lambda: __import__("app"))
+    from src.data import TYPES          # after the timed import, so that start-up includes it
     store = app.store
     print(f"start-up (import, read {len(store.tract):,} requests): {load_ms / 1000:.1f} s")
 
@@ -32,15 +33,15 @@ def main() -> None:
     sizes = []
     for name, (boro, selected) in cases.items():
         cold, warm = [], []
-        for ctype in app.TYPES:
+        for ctype in TYPES:
             for layer in ("propensity", "response"):
-                args = (ctype, [2019, 2024], boro, layer, "surprise", selected, 0)
+                args = (ctype, [2019, 2024], boro, layer, "surprise", selected, "gap", 0)
                 store.tract_agg.cache_clear()
                 cold.append(_ms(lambda: app.update(*args))[0])
                 for _ in range(REPEATS):
                     ms, out = _ms(lambda: app.update(*args))
                     warm.append(ms)
-                payload = sum(len(pio.to_json(fig)) for fig in out[:4]) + len(json.dumps(out[9], default=float))
+                payload = sum(len(pio.to_json(fig)) for fig in out[:4]) + len(json.dumps(out[10], default=float))
                 sizes.append(payload / 1e6)
         print(f"update, {name:20s} first: {_summary(cold)}")
         print(f"update, {name:20s} again: {_summary(warm)}")

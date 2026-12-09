@@ -10,11 +10,11 @@ A slower machine will give slower numbers. The data is 6.1 million requests in 2
 | Measurement | Median | 95th percentile |
 |---|---|---|
 | Start-up, including reading all requests | 0.5 s | |
-| One update, whole city | 153 ms | 196 ms |
-| One update, one borough | 119 ms | 153 ms |
-| One update, 200 tracts brushed | 130 ms | 165 ms |
+| One update, whole city | 154 ms | 198 ms |
+| One update, one borough | 118 ms | 154 ms |
+| One update, 200 tracts brushed | 130 ms | 164 ms |
 
-Each update sends about 0.9 MB of figure and table data (1.4 MB at most). The largest single cost is the
+Each update sends about 1.0 MB of figure and table data (1.6 MB at most). The largest single cost is the
 response-time curves (about 60 ms for the biggest complaint type), followed by the map statistics (30 ms) and the
 monthly rates for all six types (25 ms). An update stays well under half a second, so no further caching was added.
 
