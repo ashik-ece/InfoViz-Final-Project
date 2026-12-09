@@ -22,6 +22,10 @@ const MIN_EXPECTED_FADED = 10, MIN_EXPECTED_FULL = 30, MIN_RESP_FADED = 20, MIN_
 const LAYERS = [["propensity", "Propensity (what residents report)"], ["burden", "Burden (HPD violations, heat only)"],
   ["response", "Response (time to close)"], ["gap", "Complaints vs violations (heat only)"]];
 const ENCODINGS = [["surprise", "Bayesian surprise"], ["rate", "Rate per 100k"], ["count", "Raw count"]];
+const RESPONSE_VIEWS = [["gap", "Gap between income groups"], ["curves", "Full curves"]];
+const RESPONSE_HELP = { gap: "How many more (above 0) or fewer (below 0) of every 100 requests are closed by a given time than in the highest-income third. A line on 0 means no gap.",
+  curves: "Share of requests closed by a given time. Curves further left are faster." };
+const GAP_FLOOR = 10;          // smallest half-range of the gap chart, in points, so that a small gap looks small
 const PLOT_CFG = { displaylogo: false, responsive: true };
 // Plotly fetches a world base map for any geo plot, by default from its CDN. None is drawn here, so an empty local
 // file stands in and the map has no outside dependency.
@@ -358,9 +362,51 @@ function smallMultiples(selRates, cityRates, y0, y1, active, differs) {
   return { data, layout };
 }
 
+const shareClosed = (h) => { const t = sum(h); let c = 0; return Array.from(h, (v) => (c += v) / t); };
+const timeAxis = (title) => ({ type: "log", title: { text: title }, tickvals: [1 / 24, 0.25, 1, 3, 7, 30, 90, 365],
+  ticktext: ["1 h", "6 h", "1 d", "3 d", "1 wk", "30 d", "90 d", "1 yr"], showgrid: true, gridcolor: "#EFEFEF",
+  range: [Math.log10(1 / 144), Math.log10(365)] });
+
+// Share of requests closed by each time, as a difference from the highest-income third (percentage points).
+function gapFigure(hists, hasSel) {
+  const base = { font: FONT, height: 330, paper_bgcolor: "white", plot_bgcolor: "white" };
+  if (sum(hists[2]) < 5) return { data: [], layout: { ...base, annotations: [{ text: "Too few closed requests to compare",
+    xref: "paper", yref: "paper", x: 0.5, y: 0.5, showarrow: false }] } };
+  const xs = S.edges.slice(1, S.B + 1), ref = shareClosed(hists[2]);
+  const series = [0, 1].map((k) => [hists[k], TIER[k].label, TIER[k].color, TIER[k].dash, 2.6]);
+  if (hasSel) series.push([hists.sel, "Selected tracts", SELECTION, "solid", 3.2]);
+  const data = [];
+  let span = GAP_FLOOR, biggest = null;
+  for (const [h, label, color, dash, width] of series) {
+    if (sum(h) < 5) continue;
+    const share = shareClosed(h), diff = share.map((v, i) => 100 * (v - ref[i]));
+    span = Math.max(span, 5 * Math.ceil(Math.max(...diff.map(Math.abs)) / 5));
+    if (!biggest) {                              // the lowest-income third is drawn first and is the one annotated
+      let j = 0; diff.forEach((v, i) => { if (Math.abs(v) > Math.abs(diff[j])) j = i; });
+      biggest = [xs[j], diff[j]];
+    }
+    data.push({ type: "scatter", x: xs, y: diff, mode: "lines", name: label, line: { color, width, dash }, customdata: share.map((v) => 100 * v),
+      hovertemplate: `after %{x:.2f} days: %{customdata:.0f}% closed (%{y:+.1f} points)<extra>${label}</extra>` });
+  }
+  const annotations = [{ xref: "paper", x: 1, y: 0, text: "highest-income third = 0", showarrow: false, xanchor: "right", yanchor: "bottom",
+    font: { size: 12, color: TIER[2].color } }];
+  for (const [y, text, yanchor] of [[0.98, "▲ closed sooner", "top"], [0.02, "▼ closed later", "bottom"]]) {
+    annotations.push({ xref: "paper", yref: "paper", x: 0.01, y, text, showarrow: false, xanchor: "left", yanchor, font: { size: 12, color: MUTED } });
+  }
+  if (biggest) {
+    const [x, y] = biggest;
+    annotations.push({ x: Math.log10(x), y, text: `largest gap: ${Math.abs(y).toFixed(0)} in 100 requests`, showarrow: true, arrowhead: 2,
+      ax: x < 3 ? 24 : -24, xanchor: x < 3 ? "left" : "right", ay: y >= 0 ? -36 : 36, font: { size: 12 }, bgcolor: "rgba(255,255,255,0.9)" });
+  }
+  return { data, layout: { ...base, margin: { l: 60, r: 12, t: 28, b: 44 }, annotations,
+    shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: TIER[2].color, width: 2 } }],
+    xaxis: timeAxis("Time since the request (log scale)"),
+    yaxis: { title: { text: "Closed by then, points" }, range: [-span, span], showgrid: true, gridcolor: "#EFEFEF", zeroline: false, tickformat: "+d" },
+    legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { size: 12 } } } };
+}
+
 function ecdfFigure(hists, hasSel) {
-  const B = S.B, xs = S.edges.slice(1, B + 1);
-  const curve = (h) => { const t = sum(h); let c = 0; return Array.from(h, (v) => (c += v) / t); };
+  const xs = S.edges.slice(1, S.B + 1), curve = shareClosed;
   const data = [];
   [0, 1, 2].forEach((k) => {
     if (sum(hists[k]) < 5) return;
@@ -376,9 +422,7 @@ function ecdfFigure(hists, hasSel) {
     annotations.push({ xref: "paper", x: 1, y: q, text: lab, showarrow: false, xanchor: "right", yanchor: "top", font: { size: 10, color: MUTED } });
   }
   const layout = { margin: { l: 60, r: 12, t: 6, b: 44 }, font: FONT, paper_bgcolor: "white", plot_bgcolor: "white", height: 330, shapes, annotations,
-    xaxis: { type: "log", title: { text: "Days to close (log scale)" }, tickvals: [1 / 24, 0.25, 1, 3, 7, 30, 90, 365],
-      ticktext: ["1 h", "6 h", "1 d", "3 d", "1 wk", "30 d", "90 d", "1 yr"], showgrid: true, gridcolor: "#EFEFEF",
-      range: [Math.log10(1 / 144), Math.log10(365)] },
+    xaxis: timeAxis("Days to close (log scale)"),
     yaxis: { title: { text: "Share of requests closed" }, tickformat: ".0%", range: [0, 1.02], showgrid: true, gridcolor: "#EFEFEF" },
     legend: { orientation: "v", x: 0.99, y: 0.03, xanchor: "right", yanchor: "bottom", bgcolor: "rgba(255,255,255,0.9)", bordercolor: "#D0D0D0",
       borderwidth: 1, font: { size: 11 } } };
@@ -543,7 +587,7 @@ function exportCsv() {
 }
 
 // ---- controller --------------------------------------------------------------------------------------------------
-const state = { type: "Street Condition", y0: 2019, y1: 2024, boro: "", layer: "propensity", enc: "surprise", sel: null, clears: 0, selRev: 0 };
+const state = { type: "Street Condition", y0: 2019, y1: 2024, boro: "", layer: "propensity", enc: "surprise", resp: "gap", sel: null, clears: 0, selRev: 0 };
 let renderToken = 0;
 
 function buildControls() {
@@ -557,6 +601,8 @@ function buildControls() {
     el("label", {}, el("input", { type: "radio", name, value: v, checked: v === val }), l)));
   radios("f-layer", "layer", LAYERS, state.layer);
   radios("f-enc", "enc", ENCODINGS, state.enc);
+  radios("f-resp", "resp", RESPONSE_VIEWS, state.resp);
+  $("f-resp").onchange = (e) => { state.resp = e.target.value; render(); };
 
   $("f-type").onchange = (e) => { state.type = e.target.value; render(); };
   $("f-y0").onchange = (e) => { state.y0 = +e.target.value; if (state.y1 < state.y0) { state.y1 = state.y0; $("f-y1").value = state.y1; } render(); };
@@ -640,7 +686,7 @@ async function render() {
   const cal = calendarFigure(daily, y0, y1);
   const sm = smallMultiples(monthlyRates(selMask), monthlyRates(S.mapped), y0, y1, ctype, hasSel || !!boro);
   const hists = ecdfHists(agg, selMask, scope);
-  const ec = ecdfFigure(hists, hasSel);
+  const ec = state.resp === "gap" ? gapFigure(hists, hasSel) : ecdfFigure(hists, hasSel);
   if (token !== renderToken) return;
 
   await Promise.all([
@@ -657,6 +703,7 @@ async function render() {
   $("insight").replaceChildren(...insights(ctype, y0, y1, boro, agg, selMask, hasSel, res).map((t) => el("li", { text: t })));
   $("waits").replaceChildren(...responseLines(hists, hasSel).map((t) => el("li", { text: t })));
   $("chips").replaceChildren(el("span", { class: "chip", text: hasSel ? `${sum(selMask)} ${sum(selMask) === 1 ? "tract" : "tracts"} selected` : "none (whole view)" }));
+  $("resp-help").textContent = `${RESPONSE_HELP[state.resp]} Income thirds are computed over the mapped tracts in the borough filter.`;
   setTable(res, selMask);
 }
 

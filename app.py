@@ -29,6 +29,10 @@ server = app.server
 LAYERS = [("propensity", "Propensity (what residents report)"), ("burden", "Burden (HPD violations, heat only)"),
           ("response", "Response (time to close)"), ("gap", "Complaints vs violations (heat only)")]
 ENCODINGS = [("surprise", "Bayesian surprise"), ("rate", "Rate per 100k"), ("count", "Raw count")]
+RESPONSE_VIEWS = [("gap", "Gap between income groups"), ("curves", "Full curves")]
+RESPONSE_HELP = {"gap": "How many more (above 0) or fewer (below 0) of every 100 requests are closed by a given time than in the "
+                        "highest-income third. A line on 0 means no gap.",
+                 "curves": "Share of requests closed by a given time. Curves further left are faster."}
 
 app.layout = html.Div(className="app", children=[
     html.Header([
@@ -83,7 +87,9 @@ app.layout = html.Div(className="app", children=[
         html.Section(className="panel", children=[
             html.H2([html.Span("D", className="tag"), html.Span(id="ecdf-title")]),
             html.Ul(id="waits", className="answer"),
-            html.P("Curves further left = faster. Income thirds are computed across mapped tracts in the borough filter.", className="sub"),
+            dcc.RadioItems(id="f-resp", className="radio", value="gap", inline=True,
+                           options=[{"label": label, "value": v} for v, label in RESPONSE_VIEWS]),
+            html.P(id="resp-help", className="sub"),
             dcc.Graph(id="ecdf", config={"displaylogo": False, "displayModeBar": False}),
         ]),
         html.Section(className="panel insight", children=[html.H2("In plain words"), html.Ul(id="insight"),
@@ -144,11 +150,11 @@ def neighbourhood_options(boro):
 @app.callback(
     Output("map", "figure"), Output("cal", "figure"), Output("sm", "figure"), Output("ecdf", "figure"),
     Output("map-title", "children"), Output("cal-title", "children"), Output("ecdf-title", "children"),
-    Output("insight", "children"), Output("chips", "children"), Output("table", "data"), Output("waits", "children"),
+    Output("insight", "children"), Output("chips", "children"), Output("table", "data"), Output("waits", "children"), Output("resp-help", "children"),
     Input("f-type", "value"), Input("f-years", "value"), Input("f-boro", "value"), Input("f-layer", "value"), Input("f-enc", "value"),
-    Input("sel", "data"), State("clear", "n_clicks"), State("f-nta", "value"),
+    Input("sel", "data"), Input("f-resp", "value"), State("clear", "n_clicks"), State("f-nta", "value"),
 )
-def update(ctype, years, boro, layer, enc, selected, clears, neighbourhood=None):
+def update(ctype, years, boro, layer, enc, selected, resp_view, clears, neighbourhood=None):
     y0, y1 = years
     borough = None if boro == "all" else boro
     short = COMPLAINT_TYPES[ctype]["short"]
@@ -164,7 +170,7 @@ def update(ctype, years, boro, layer, enc, selected, clears, neighbourhood=None)
     city_rates = store.monthly_rates(store.mapped, y0, y1)
     fig_sm = figures.small_multiples(sel_rates, city_rates, y0, y1, ctype, differs=has_sel or borough is not None)
     curves = store.ecdf_inputs(ctype, y0, y1, sel_mask, scope)
-    fig_ecdf = figures.ecdf_figure(curves, has_sel, ctype)
+    fig_ecdf = figures.gap_figure(curves, has_sel) if resp_view == "gap" else figures.ecdf_figure(curves, has_sel)
 
     peak = int(daily.argmax()) if daily.any() else 0
     cal_title = f"{short}: daily requests" + (f", busiest day {(pd.Timestamp('2019-01-01') + pd.Timedelta(days=peak)):%d %b %Y} ({int(daily.max()):,})" if daily.any() else "")
@@ -181,7 +187,7 @@ def update(ctype, years, boro, layer, enc, selected, clears, neighbourhood=None)
     t["obs"] = t.obs.round(0) if res.what else None         # no observed / expected counts on the response layer
     t["exp"] = t.exp.round(1) if res.what else None
     t = t.reindex(t.z.abs().sort_values(ascending=False, na_position="last").index)
-    return fig_map, fig_cal, fig_sm, fig_ecdf, res.headline, cal_title, ecdf_title, bullets, chips, t[["nta", "boro", "geoid", "pop", "income", "obs", "exp", "detail", "certainty"]].to_dict("records"), waits
+    return fig_map, fig_cal, fig_sm, fig_ecdf, res.headline, cal_title, ecdf_title, bullets, chips, t[["nta", "boro", "geoid", "pop", "income", "obs", "exp", "detail", "certainty"]].to_dict("records"), waits, RESPONSE_HELP[resp_view] + " Income thirds are computed over the mapped tracts in the borough filter."
 
 
 if __name__ == "__main__":
