@@ -45,12 +45,21 @@ def load_tracts():
     tr["pct_white"] = 100 * tr.white_alone / tr.population.where(tr.population > 0)
     tr["pct_hispanic"] = 100 * tr.hispanic / tr.population.where(tr.population > 0)
     tr["mapped"] = tr.population >= MIN_POPULATION
+    # Share of households in which nobody over 13 speaks English well (ACS "limited English speaking household").
+    tr["pct_lep"] = 100 * tr.lep_households / tr.households.where(tr.households > 0)
+    tr["pct_lep_moe"] = 100 * tr.lep_moe / tr.households.where(tr.households > 0)
     # Income tiers: terciles of tract median income among mapped tracts that report an income.
     ok = tr.mapped & tr.median_income.notna()
     q = tr.loc[ok, "median_income"].quantile([1 / 3, 2 / 3]).values
     tr["income_tier"] = -1
     tr.loc[ok, "income_tier"] = np.digitize(tr.loc[ok, "median_income"], q)
     print("income tercile cut-points ($):", q.round(0), " tier sizes:", tr.income_tier.value_counts().sort_index().to_dict())
+    # Language tiers: terciles of the limited-English share among mapped tracts with households.
+    ok = tr.mapped & tr.pct_lep.notna()
+    q = tr.loc[ok, "pct_lep"].quantile([1 / 3, 2 / 3]).values
+    tr["lang_tier"] = -1
+    tr.loc[ok, "lang_tier"] = np.digitize(tr.loc[ok, "pct_lep"], q)
+    print("limited-English tercile cut-points (%):", q.round(1), " tier sizes:", tr.lang_tier.value_counts().sort_index().to_dict())
     return tr, geoms
 
 

@@ -57,6 +57,7 @@ class Store:
         self.mapped = tr.mapped.to_numpy()
         self.pop = tr.population.to_numpy().astype(float)
         self.tier = tr.income_tier.to_numpy()
+        self.lang_tier = tr.lang_tier.to_numpy()
         self.boro_code = tr.boro_code.to_numpy()
         self.quality = json.loads((PROCESSED / "quality_report.json").read_text())
         streets = pd.read_csv(PROCESSED / "tract_streets.csv", dtype={"geoid": str}).set_index("geoid")
