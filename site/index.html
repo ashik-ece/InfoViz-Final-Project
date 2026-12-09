@@ -58,11 +58,12 @@
   <div class="bottom">
     <section class="panel">
       <h2><span class="tag">D</span><span id="ecdf-title"></span></h2>
+      <ul id="waits" class="answer"></ul>
       <p class="sub">Curves further left = faster. Income thirds are computed across mapped tracts in the borough filter.</p>
       <div id="ecdf" class="plot"></div>
     </section>
     <section class="panel insight" aria-live="polite">
-      <h2>Insight panel (auto-generated)</h2>
+      <h2>In plain words</h2>
       <ul id="insight"></ul>
       <p class="foot">Descriptive, not causal: income is correlated with building age, tenure, language and policing patterns.</p>
     </section>
@@ -82,6 +83,9 @@
       <li>Raw counts ignore how many people live in each tract (the choropleth trap). Census tracts are drawn to similar sizes, so the
         distortion is milder than on county maps, but counts and rates still pick different hot spots. Rate per 100k divides by population;
         Bayesian surprise also shrinks small-tract noise and shows how far each tract departs from what its population predicts.</li>
+      <li>The surprise map is a Bayesian surprise map: how far the data move our belief away from “this tract is like the city”,
+        measured in bits and given a sign. It grows with both the size of a difference and the amount of data behind it,
+        so a deep colour is not simply a high rate. Colours stop deepening at the most extreme 5% of tracts.</li>
       <li>Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower).
         Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them.</li>
       <li>Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these
