@@ -15,15 +15,17 @@ const TIER = [
   { label: "Highest-income third", color: "#08306B", dash: "solid" },
 ];
 const SELECTION = "#111111", CITY_GREY = "#8C8C8C", INK = "#1F1F1F", MUTED = "#595959";
-const FONT = { family: "Inter, 'Helvetica Neue', Arial, sans-serif", size: 12, color: INK };
+const FONT = { family: "Inter, 'Helvetica Neue', Arial, sans-serif", size: 13, color: INK };
 const DIMMED = 0.28;
 const HEAT = "HEAT/HOT WATER";
 const MIN_EXPECTED_FADED = 10, MIN_EXPECTED_FULL = 30, MIN_RESP_FADED = 20, MIN_RESP_FULL = 60;
-const LAYERS = [["propensity", "Propensity (what residents report)"], ["burden", "Burden (HPD violations, heat only)"],
-  ["response", "Response (time to close)"], ["gap", "Complaints vs violations (heat only)"]];
-const ENCODINGS = [["surprise", "Bayesian surprise"], ["rate", "Rate per 100k"], ["count", "Raw count"]];
+const LAYERS = [["propensity", "Complaints filed"], ["response", "Time to close"], ["burden", "Violations (heat)"],
+  ["gap", "Complaints vs violations (heat)"]];
+const ENCODINGS = [["surprise", "Compared with expected"], ["rate", "Per 100k residents"], ["count", "Raw count"]];
+const ONE_COLOURING = ["response", "gap"];          // layers on which the colouring cannot be changed
+const QUESTIONS = [["wait", "How long do they take?"], ["when", "When do they come in?"], ["other", "What else is reported here?"]];
 const RESPONSE_VIEWS = [["gap", "Gap between income groups"], ["curves", "Full curves"]];
-const RESPONSE_HELP = { gap: "How many more (above 0) or fewer (below 0) of every 100 requests are closed by a given time than in the highest-income third. A line on 0 means no gap.",
+const RESPONSE_HELP = { gap: "Of every 100 requests, how many more (above 0) or fewer (below 0) are closed by each time than in the highest-income third.",
   curves: "Share of requests closed by a given time. Curves further left are faster." };
 const GAP_FLOOR = 10;          // smallest half-range of the gap chart, in points, so that a small gap looks small
 const PLOT_CFG = { displaylogo: false, responsive: true };
@@ -273,7 +275,7 @@ function mapFigure(res, scope, selSet, uirev, selRev) {
       }
       data.push({ ...common, z: sub.map((i) => res.z[i]), zmin: res.zmin, zmax: res.zmax, colorscale: scale, showscale: first, name: "values",
         colorbar: { title: { text: res.colorbarTitle, font: { size: 12 }, side: "top" }, tickvals: res.tickvals, ticktext: res.ticktext,
-          orientation: "h", thickness: 12, len: 0.46, x: 0.12, y: 1.0, xanchor: "left", yanchor: "top", tickfont: { size: 12 }, outlinewidth: 0 } });
+          orientation: "h", thickness: 12, len: 0.6, x: 0.5, y: 1.0, xanchor: "center", yanchor: "bottom", tickfont: { size: 12 }, outlinewidth: 0 } });
       first = false;
     }
   }
@@ -294,7 +296,7 @@ function mapFigure(res, scope, selSet, uirev, selRev) {
   const annotations = res.colorbarTitle ? [] : [{ text: `<b>Not available for this complaint type</b><br>${res.note}`, xref: "paper", yref: "paper",
     x: 0.5, y: 0.5, showarrow: false, align: "center", bgcolor: "rgba(255,255,255,0.92)", bordercolor: "#8C8C8C", borderwidth: 1, borderpad: 8,
     font: { size: 13, color: INK } }];
-  const layout = { margin: { l: 0, r: 0, t: 0, b: 0 }, font: FONT, paper_bgcolor: "white", showlegend: false, dragmode: "select",
+  const layout = { margin: { l: 0, r: 0, t: 56, b: 0 }, font: FONT, paper_bgcolor: "white", showlegend: false, dragmode: "select",
     clickmode: "event", uirevision: uirev, selectionrevision: selRev, selections: [], hoverlabel: { font: { size: 12 }, align: "left" }, annotations,
     geo: { visible: false, projection: { type: "mercator" }, bgcolor: "rgba(0,0,0,0)",
       lonaxis: { range: [Math.min(...lon) - pad, Math.max(...lon) + pad] }, lataxis: { range: [Math.min(...lat) - pad, Math.max(...lat) + pad] } } };
@@ -321,13 +323,13 @@ function calendarFigure(daily, y0, y1) {
     const sfx = r === 0 ? "" : String(r + 1), top = 1 - r * (h + gap);
     data.push({ type: "heatmap", z, text: txt, hovertemplate: "%{text}<extra></extra>", zmin: 0, zmax, colorscale: SEQUENTIAL, xgap: 1, ygap: 1,
       xaxis: `x${sfx}`, yaxis: `y${sfx}`, showscale: r === 0,
-      colorbar: { title: { text: "Requests<br>per day", font: { size: 11 } }, thickness: 10, len: 0.9, tickfont: { size: 10 }, outlinewidth: 0 } });
+      colorbar: { title: { text: "Requests<br>per day", font: { size: 11 } }, thickness: 10, len: 0.9, tickfont: { size: 11 }, outlinewidth: 0 } });
     const last = r === n - 1;
     const monthStarts = Array.from({ length: 12 }, (_, m) => Math.floor(((Date.UTC(y, m, 1) - jan1) / 864e5 + jan1wd) / 7));
     layout[`xaxis${sfx}`] = { domain: [0, 1], anchor: `y${sfx}`, tickvals: last ? monthStarts : [], ticktext: last ? [..."JFMAMJJASOND"] : [],
-      showgrid: false, zeroline: false, tickfont: { size: 10 }, fixedrange: true };
+      showgrid: false, zeroline: false, tickfont: { size: 11 }, fixedrange: true };
     layout[`yaxis${sfx}`] = { domain: [Math.max(0, top - h), top], anchor: `x${sfx}`, autorange: "reversed", tickvals: [0, 2, 4],
-      ticktext: ["Mon", "Wed", "Fri"], showgrid: false, zeroline: false, tickfont: { size: 9 }, fixedrange: true };
+      ticktext: ["Mon", "Wed", "Fri"], showgrid: false, zeroline: false, tickfont: { size: 10 }, fixedrange: true };
     layout.annotations.push({ xref: "paper", yref: `y${sfx} domain`, x: -0.075, y: 0.5, text: `<b>${y}</b>`, showarrow: false, xanchor: "right", font: { size: 11 } });
   });
   return { data, layout };
@@ -352,10 +354,10 @@ function smallMultiples(selRates, cityRates, y0, y1, active, differs) {
     if (differs) data.push({ type: "scatter", x: months, y: slice(selRates[c]), mode: "lines", name: "Selected tracts", showlegend: i === 0,
       legendgroup: "sel", line: { color: SELECTION, width: 2.2 }, xaxis: `x${sfx}`, yaxis: `y${sfx}`,
       hovertemplate: "%{x|%b %Y}: %{y:.0f} per 100k<extra>Selected</extra>" });
-    layout[`xaxis${sfx}`] = { domain: [x0, x0 + w], anchor: `y${sfx}`, showgrid: false, tickfont: { size: 10 }, tickformat: y0 === y1 ? "%b" : "%Y", dtick: y0 === y1 ? "M6" : "M12",
+    layout[`xaxis${sfx}`] = { domain: [x0, x0 + w], anchor: `y${sfx}`, showgrid: false, tickfont: { size: 11 }, tickformat: y0 === y1 ? "%b" : "%Y", dtick: y0 === y1 ? "M6" : "M12",
       showticklabels: r === 1, ...(i ? { matches: "x" } : {}) };
     layout[`yaxis${sfx}`] = { domain: [yTop - h, yTop], anchor: `x${sfx}`, range: [0, ymax], showgrid: true, gridcolor: "#EAEAEA",
-      tickfont: { size: 10 }, zeroline: false, showticklabels: col === 0, ...(i ? { matches: "y" } : {}) };
+      tickfont: { size: 11 }, zeroline: false, showticklabels: col === 0, ...(i ? { matches: "y" } : {}) };
     layout.annotations.push({ text: c === active ? `<b>${S.short[c]}</b>` : S.short[c], xref: "paper", yref: "paper", x: x0, y: yTop,
       xanchor: "left", yanchor: "bottom", showarrow: false, font: { size: 12 } });
   });
@@ -369,7 +371,7 @@ const timeAxis = (title) => ({ type: "log", title: { text: title }, tickvals: [1
 
 // Share of requests closed by each time, as a difference from the highest-income third (percentage points).
 function gapFigure(hists, hasSel) {
-  const base = { font: FONT, height: 330, paper_bgcolor: "white", plot_bgcolor: "white" };
+  const base = { font: FONT, height: 290, paper_bgcolor: "white", plot_bgcolor: "white" };
   if (sum(hists[2]) < 5) return { data: [], layout: { ...base, annotations: [{ text: "Too few closed requests to compare",
     xref: "paper", yref: "paper", x: 0.5, y: 0.5, showarrow: false }] } };
   const xs = S.edges.slice(1, S.B + 1), ref = shareClosed(hists[2]);
@@ -421,7 +423,7 @@ function ecdfFigure(hists, hasSel) {
     shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: q, y1: q, line: { color: "#BDBDBD", width: 1, dash: "dot" } });
     annotations.push({ xref: "paper", x: 1, y: q, text: lab, showarrow: false, xanchor: "right", yanchor: "top", font: { size: 10, color: MUTED } });
   }
-  const layout = { margin: { l: 60, r: 12, t: 6, b: 44 }, font: FONT, paper_bgcolor: "white", plot_bgcolor: "white", height: 330, shapes, annotations,
+  const layout = { margin: { l: 60, r: 12, t: 6, b: 44 }, font: FONT, paper_bgcolor: "white", plot_bgcolor: "white", height: 290, shapes, annotations,
     xaxis: timeAxis("Days to close (log scale)"),
     yaxis: { title: { text: "Share of requests closed" }, tickformat: ".0%", range: [0, 1.02], showgrid: true, gridcolor: "#EFEFEF" },
     legend: { orientation: "v", x: 0.99, y: 0.03, xanchor: "right", yanchor: "bottom", bgcolor: "rgba(255,255,255,0.9)", bordercolor: "#D0D0D0",
@@ -485,7 +487,7 @@ function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res) {
   const cityRate = sum(agg.n, S.mapped) / sum(S.pop, S.mapped) / years * 1e5;
   const rate = pop ? n / pop / years * 1e5 : NaN;
   const area = hasSel ? (nTr === 1 ? "The selected tract" : `The ${nTr} selected tracts`) : where;
-  const narrowed = hasSel || !!boro, lines = [];
+  const narrowed = hasSel || !!boro, lines = [], notes = [];
   if (res.what && narrowed) {
     const obs = sum(res.obs, selMask), exp = sum(res.exp, selMask);
     const owner = hasSel && nTr !== 1 ? "their" : "its";
@@ -495,7 +497,7 @@ function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res) {
   } else {
     lines.push(`${area} (${fmt(pop)} residents) filed ${fmt(n)} ${short} requests in ${span}: ${fmt(rate)} per 100k residents a year` +
       (narrowed ? `, against ${fmt(cityRate)} citywide.` : "."));
-    if (res.what) lines.push(`On the map, a tract’s expected number is the citywide total divided up by ${res.what === "311 complaints" ? "its share of violations" : "its share of residents"}.`);
+    if (res.what) notes.push(`On the map, a tract’s expected number is the citywide total divided up by ${res.what === "311 complaints" ? "its share of violations" : "its share of residents"}.`);
   }
   if (res.what && !hasSel) {
     const line = furthest(res, selMask);
@@ -511,11 +513,11 @@ function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res) {
   for (let y = y0; y <= y1; y++) { tot += (byYear[y] ?? [0, 0])[0]; geo += (byYear[y] ?? [0, 0])[1]; }
   if (tot && geo / tot < 0.93) {
     const a = byYear[y0] ?? [0, 0], b = byYear[y1] ?? [0, 0], pct = (v) => `${Math.round(v * 100)}%`;
-    lines.push(`Data caveat: ${pct(1 - geo / tot)} of ${short} requests in ${span} have no coordinates and cannot be mapped ` +
+    notes.push(`Data caveat: ${pct(1 - geo / tot)} of ${short} requests in ${span} have no coordinates and cannot be mapped ` +
       `(${pct(1 - a[1] / Math.max(a[0], 1))} missing in ${y0}, ${pct(1 - b[1] / Math.max(b[0], 1))} in ${y1}), so counts and trends are understated.`);
   }
-  if (res.note) lines.push(res.note);
-  return lines;
+  if (res.note) notes.push(res.note);
+  return { lines, notes };
 }
 
 // One-paragraph answer to "how long do requests take?", for the response view.
@@ -587,7 +589,7 @@ function exportCsv() {
 }
 
 // ---- controller --------------------------------------------------------------------------------------------------
-const state = { type: "Street Condition", y0: 2019, y1: 2024, boro: "", layer: "propensity", enc: "surprise", resp: "gap", sel: null, clears: 0, selRev: 0 };
+const state = { type: "Street Condition", y0: 2019, y1: 2024, boro: "", layer: "propensity", enc: "surprise", pin: "count", resp: "gap", sel: null, clears: 0, selRev: 0 };
 let renderToken = 0;
 
 function buildControls() {
@@ -610,8 +612,22 @@ function buildControls() {
   $("f-boro").onchange = (e) => { state.boro = e.target.value; buildNeighbourhoods(); setSel(null, false); render(); };
   $("f-nta").onchange = (e) => selectNeighbourhood(e.target.value);
   buildNeighbourhoods();
-  $("f-layer").onchange = (e) => { state.layer = e.target.value; render(); };
-  $("f-enc").onchange = (e) => { state.enc = e.target.value; render(); };
+  radios("f-q", "question", QUESTIONS, "wait");
+  $("f-q").onchange = (e) => { for (const [key] of QUESTIONS) $(`q-${key}`).classList.toggle("off", key !== e.target.value); };
+  $("f-layer").onchange = (e) => { state.layer = e.target.value; compareButtons(); render(); };
+  $("f-enc").onchange = (e) => { state.enc = e.target.value; compareButtons(); render(); };
+  $("pin-btn").onclick = () => { state.pin = state.enc; compareButtons(); };
+  $("flick").onclick = () => {
+    [state.enc, state.pin] = [state.pin, state.enc];
+    $("f-enc").querySelector(`input[value="${state.enc}"]`).checked = true;
+    compareButtons();
+    render();
+  };
+  document.addEventListener("keydown", (e) => {           // F swaps the shown and the pinned colouring
+    if (e.key.toLowerCase() !== "f" || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input:not([type=radio]), textarea, select")) return;
+    $("flick").click();
+  });
+  compareButtons();
   $("clear").onclick = () => { state.clears++; setSel(null); };
   $("csv").onclick = exportCsv;
   $("prev").onclick = () => { tbl.page--; renderTable(); };
@@ -619,6 +635,14 @@ function buildControls() {
   const thead = document.querySelector("#table thead");
   thead.onclick = (e) => e.target.dataset.k && sortTable(e.target.dataset.k);
   thead.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset.k) { e.preventDefault(); sortTable(e.target.dataset.k); } };
+}
+
+function compareButtons() {
+  const fixed = ONE_COLOURING.includes(state.layer), same = state.pin === state.enc;
+  const names = Object.fromEntries(ENCODINGS);
+  $("flick").textContent = same ? "Pinned: now pick another" : `⇄ Flick to ${names[state.pin].toLowerCase()}`;
+  $("flick").disabled = $("pin-btn").disabled = fixed || same;
+  for (const input of $("f-enc").querySelectorAll("input")) input.disabled = fixed;
 }
 
 // Neighbourhood (NTA) menu, grouped by borough and limited to the borough filter; some names occur in two boroughs.
@@ -629,7 +653,7 @@ function buildNeighbourhoods() {
     if (!groups.has(t.boro[i])) groups.set(t.boro[i], new Set());
     groups.get(t.boro[i]).add(t.nta[i]);
   });
-  $("f-nta").replaceChildren(el("option", { value: "", text: "Choose to select it" }), ...[...groups].sort().map(([boro, names]) =>
+  $("f-nta").replaceChildren(el("option", { value: "", text: "Choose a name" }), ...[...groups].sort().map(([boro, names]) =>
     el("optgroup", { label: boro }, ...[...names].sort().map((n) => el("option", { value: `${boro}|${n}`, text: n })))));
 }
 
@@ -699,11 +723,13 @@ async function render() {
   let peak = S.yearStart[y0]; for (let d = peak + 1; d < daily.length; d++) if (daily[d] > daily[peak]) peak = d;
   const peakDate = new Date(Date.UTC(2019, 0, 1 + peak)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
   $("cal-title").textContent = `${short}: daily requests` + (daily[peak] > 0 ? `, busiest day ${peakDate} (${fmt(daily[peak])})` : "");
-  $("ecdf-title").textContent = `${short}: how fast requests close, by tract income`;
-  $("insight").replaceChildren(...insights(ctype, y0, y1, boro, agg, selMask, hasSel, res).map((t) => el("li", { text: t })));
+  $("ecdf-title").textContent = `${short}: time to close, by tract income`;
+  const summary = insights(ctype, y0, y1, boro, agg, selMask, hasSel, res);
+  $("insight").replaceChildren(...summary.lines.map((t) => el("li", { text: t })));
+  $("notes").replaceChildren(...summary.notes.map((t) => el("li", { text: t })));
   $("waits").replaceChildren(...responseLines(hists, hasSel).map((t) => el("li", { text: t })));
-  $("chips").replaceChildren(el("span", { class: "chip", text: hasSel ? `${sum(selMask)} ${sum(selMask) === 1 ? "tract" : "tracts"} selected` : "none (whole view)" }));
-  $("resp-help").textContent = `${RESPONSE_HELP[state.resp]} Income thirds are computed over the mapped tracts in the borough filter.`;
+  $("chips").replaceChildren(el("span", { class: "chip", text: hasSel ? `${sum(selMask)} ${sum(selMask) === 1 ? "tract" : "tracts"} selected` : "Nothing selected" }));
+  $("resp-help").textContent = RESPONSE_HELP[state.resp];
   setTable(res, selMask);
 }
 
