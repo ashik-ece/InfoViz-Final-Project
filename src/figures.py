@@ -149,8 +149,60 @@ def small_multiples(sel_rates: dict[str, np.ndarray], city_rates: dict[str, np.n
     return fig
 
 
-def ecdf_figure(curves: dict, has_selection: bool, active: str) -> go.Figure:
-    grid = np.logspace(np.log10(1 / 144), np.log10(365), 260)
+TIME_TICKS = dict(type="log", tickvals=[1 / 24, 0.25, 1, 3, 7, 30, 90, 365], ticktext=["1 h", "6 h", "1 d", "3 d", "1 wk", "30 d", "90 d", "1 yr"],
+                  showgrid=True, gridcolor="#EFEFEF", range=[np.log10(1 / 144), np.log10(365)])
+GAP_FLOOR = 10          # smallest half-range of the gap chart, in points, so that a small gap looks small
+
+
+def _time_grid() -> np.ndarray:
+    return np.logspace(np.log10(1 / 144), np.log10(365), 260)
+
+
+def _share_closed(v: np.ndarray) -> np.ndarray:
+    return np.searchsorted(v, _time_grid(), side="right") / len(v)
+
+
+def gap_figure(curves: dict, has_selection: bool) -> go.Figure:
+    """Share of requests closed by each time, as a difference from the highest-income third (percentage points)."""
+    fig = go.Figure()
+    if len(curves[2]) < 5:
+        fig.add_annotation(text="Too few closed requests to compare", xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False)
+        return fig.update_layout(font=FONT, height=330, paper_bgcolor="white", plot_bgcolor="white")
+    grid, ref = _time_grid(), _share_closed(curves[2])
+    series = [(curves[k], P.TIER[k]["label"], P.TIER[k]["color"], P.TIER[k]["dash"], 2.6) for k in (0, 1)]
+    if has_selection:
+        series.append((curves["sel"], "Selected tracts", P.SELECTION, "solid", 3.2))
+    span, biggest = GAP_FLOOR, None
+    for v, label, colour, dash, width in series:
+        if len(v) < 5:
+            continue
+        diff = 100 * (_share_closed(v) - ref)
+        span = max(span, 5 * np.ceil(np.abs(diff).max() / 5))
+        if biggest is None:                      # the lowest-income third is drawn first and is the one annotated
+            i = int(np.abs(diff).argmax())
+            biggest = (grid[i], diff[i])
+        fig.add_trace(go.Scatter(x=grid, y=diff, mode="lines", name=label, line=dict(color=colour, width=width, dash=dash),
+                                 customdata=100 * _share_closed(v),
+                                 hovertemplate="after %{x:.2f} days: %{customdata:.0f}% closed (%{y:+.1f} points)<extra>" + label + "</extra>"))
+    fig.add_hline(y=0, line=dict(color=P.TIER[2]["color"], width=2))
+    fig.add_annotation(x=1, xref="paper", y=0, text="highest-income third = 0", showarrow=False, xanchor="right", yanchor="bottom",
+                       font=dict(size=12, color=P.TIER[2]["color"]))
+    for y, text, anchor in ((0.98, "▲ closed sooner", "top"), (0.02, "▼ closed later", "bottom")):
+        fig.add_annotation(xref="paper", yref="paper", x=0.01, y=y, text=text, showarrow=False, xanchor="left", yanchor=anchor,
+                           font=dict(size=12, color=P.MUTED))
+    if biggest:
+        x, y = biggest
+        fig.add_annotation(x=np.log10(x), y=y, text=f"largest gap: {abs(y):.0f} in 100 requests", showarrow=True, arrowhead=2,
+                           ax=24 if x < 3 else -24, xanchor="left" if x < 3 else "right", ay=-36 if y >= 0 else 36, font=dict(size=12), bgcolor="rgba(255,255,255,0.9)")
+    fig.update_xaxes(title="Time since the request (log scale)", **TIME_TICKS)
+    fig.update_yaxes(title="Closed by then, points", range=[-span, span], showgrid=True, gridcolor="#EFEFEF", zeroline=False, tickformat="+d")
+    fig.update_layout(margin=dict(l=60, r=12, t=28, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=330,
+                      legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", font=dict(size=12)))
+    return fig
+
+
+def ecdf_figure(curves: dict, has_selection: bool) -> go.Figure:
+    grid = _time_grid()
     fig = go.Figure()
     for k in (0, 1, 2):
         v = curves[k]
@@ -168,9 +220,7 @@ def ecdf_figure(curves: dict, has_selection: bool, active: str) -> go.Figure:
     for q, lab in ((0.5, "median"), (0.9, "90th percentile")):
         fig.add_hline(y=q, line=dict(color="#BDBDBD", width=1, dash="dot"), annotation_text=lab, annotation_position="bottom right",
                       annotation_font=dict(size=10, color=P.MUTED))
-    fig.update_xaxes(type="log", title="Days to close (log scale)", tickvals=[1 / 24, 0.25, 1, 3, 7, 30, 90, 365],
-                     ticktext=["1 h", "6 h", "1 d", "3 d", "1 wk", "30 d", "90 d", "1 yr"], showgrid=True, gridcolor="#EFEFEF",
-                     range=[np.log10(1 / 144), np.log10(365)])
+    fig.update_xaxes(title="Days to close (log scale)", **TIME_TICKS)
     fig.update_yaxes(title="Share of requests closed", tickformat=".0%", range=[0, 1.02], showgrid=True, gridcolor="#EFEFEF")
     fig.update_layout(margin=dict(l=60, r=12, t=6, b=44), font=FONT, paper_bgcolor="white", plot_bgcolor="white", height=330,
                       legend=dict(orientation="v", x=0.99, y=0.03, xanchor="right", yanchor="bottom", bgcolor="rgba(255,255,255,0.9)",
