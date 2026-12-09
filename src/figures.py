@@ -15,16 +15,20 @@ DIMMED = 0.28                             # opacity of tracts outside the select
 GEOJSON_URL = "/assets/tracts_simplified.geojson"
 
 
-def _hover(t: pd.DataFrame) -> pd.Series:
+def _hover(t: pd.DataFrame, what: str) -> pd.Series:
     inc = t.income.map(lambda v: f"${v:,.0f}" if pd.notna(v) else "n/a")
     cert = t.cert.map({0: "too little data to judge", 1: "medium certainty", 2: "high certainty"})
+    numbers = ""
+    if what:
+        numbers = (what + ": <b>" + t.obs.map("{:,.0f}".format) + "</b> observed, <b>" + t.exp.map("{:,.0f}".format)
+                   + "</b> expected<br>")
     return ("<b>" + t.nta + "</b> (" + t.boro + ")<br>Population " + t["pop"].map("{:,.0f}".format)
-            + " · median income " + inc + "<br>" + t.detail + "<br>" + cert)
+            + " · median income " + inc + "<br>" + numbers + t.detail + "<br>" + cert)
 
 
 def map_figure(res: LayerResult, selected_idx: list[int] | None, tracts: pd.DataFrame, uirev: str) -> go.Figure:
     t = res.table.copy()
-    t["hover"] = _hover(t) if len(t) and res.colorbar_title else ""
+    t["hover"] = _hover(t, res.what) if len(t) and res.colorbar_title else ""
     fig = go.Figure()
     # base layer under the dimmed tracts outside a selection
     fig.add_trace(go.Choropleth(geojson=GEOJSON_URL, locations=t.geoid, z=np.zeros(len(t)), showscale=False,

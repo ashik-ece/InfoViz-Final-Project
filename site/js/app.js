@@ -134,10 +134,10 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
       const nv = agg.nValid[i];
       if (nv >= MIN_RESP_FADED) z[i] = Math.max(-1, Math.min(1, Math.log2(agg.med[i] / cm)));
       cert[i] = nv >= MIN_RESP_FULL ? 2 : nv >= MIN_RESP_FADED ? 1 : 0;
-      detail[i] = `Median ${fx(agg.med[i], 1)} days (n=${nv}); city median ${cm.toFixed(1)} days`;
+      detail[i] = `Median ${fx(agg.med[i], 1)} days to close (${nv} requests); city median ${cm.toFixed(1)} days`;
     }
     res = { zmin: -1, zmax: 1, diverging: true, colorbarTitle: "Median days to close vs city median", tickvals: [-1, 0, 1],
-      ticktext: ["faster (≤½×)", "city median", "slower (≥2×)"], headline: `${title}: how long tracts wait`,
+      ticktext: ["faster (≤½×)", "city median", "slower (≥2×)"], headline: `${title}: where do requests take longer to close?`,
       note: "Tracts with fewer than 20 closed requests are grey with a cross." };
   } else {
     let obs, exp, rate, what;
@@ -160,32 +160,32 @@ async function layer(ctype, y0, y1, lay, enc, boro) {
     const pg = poissonGamma(obs, exp, alpha);
     for (let i = 0; i < T; i++) {
       cert[i] = exp[i] >= MIN_EXPECTED_FULL ? 2 : exp[i] >= MIN_EXPECTED_FADED ? 1 : 0;
-      detail[i] = `${what}: ${Math.round(obs[i])} observed vs ${exp[i].toFixed(1)} expected (×${pg.theta[i].toFixed(2)}, 95% CI ${pg.lo[i].toFixed(2)}–${pg.hi[i].toFixed(2)})`;
+      detail[i] = `${pg.theta[i].toFixed(2)}× expected (likely range ${pg.lo[i].toFixed(2)}–${pg.hi[i].toFixed(2)})`;
     }
     if (enc === "count") {
       const zmax = percentile(pick(obs, city), 97);
       z.set(obs);
       res = { zmin: 0, zmax, diverging: false, colorbarTitle: `${what} (total)`, tickvals: [0, zmax], ticktext: ["0", `${fmt(zmax)}+`],
-        headline: `${title}: raw counts (not adjusted for population)`, withholdThin: false, note: "Raw counts ignore how many people live in each tract; compare with rate or surprise." };
+        headline: `${title}: total requests (not adjusted for population)`, withholdThin: false, note: "Raw counts ignore how many people live in each tract; compare with rate or surprise." };
     } else if (enc === "rate") {
       const zmax = percentile(pick(rate, city), 97);
       z.set(rate);
       const unit = lay === "gap" ? "complaints per violation" : "per 100k residents per year";
       res = { zmin: 0, zmax, diverging: false, colorbarTitle: `${what} ${unit}`, tickvals: [0, zmax], ticktext: ["0", `${fmt(zmax)}+`],
-        headline: `${title}: normalised rate (${unit})`, note: "" };
+        headline: `${title}: ${unit}`, note: "" };
     } else {
       let c = percentile(pick(pg.surprise, city).map(Math.abs), 95);
       c = Math.max(Math.round(c * 10) / 10, 0.5);
       for (let i = 0; i < T; i++) z[i] = Math.max(-c, Math.min(c, pg.surprise[i]));
-      const [low, high] = { propensity: ["fewer requests", "more requests"], burden: ["fewer violations", "more violations"],
-        gap: ["fewer per violation", "more per violation"] }[lay];
-      res = { zmin: -c, zmax: c, diverging: true, colorbarTitle: "Bayesian surprise (bits, signed)", tickvals: [-c, 0, c],
-        ticktext: [low, "as expected", high],
-        headline: { propensity: `${title}: surprise vs population-expected requests`,
-          burden: "Heat / hot water: HPD violations vs population", gap: "Heat / hot water: complaints vs HPD violations" }[lay],
-        note: `Scale clipped at ±${c} bits. Tracts with too few expected events are grey with a cross.`
+      res = { zmin: -c, zmax: c, diverging: true, tickvals: [-c, 0, c], ticktext: ["clearly fewer", "as expected", "clearly more"],
+        colorbarTitle: { propensity: "Requests compared with expected", burden: "Violations compared with expected",
+          gap: "Complaints per violation, compared with average" }[lay],
+        headline: { propensity: `${title}: where are requests unusual?`, burden: "Heat / hot water: where are violations unusual?",
+          gap: "Heat / hot water: where do complaints and violations part ways?" }[lay],
+        note: "A deeper colour means clearer evidence that the tract differs from expected."
           + (lay === "propensity" ? "" : " Most violations follow a 311 complaint, so tenants who never call are largely missing here too.") };
     }
+    Object.assign(res, { what, obs, exp });
   }
   return { z, cert, detail, ...res };
 }
@@ -238,9 +238,10 @@ function ecdfHists(agg, selMask, scope) {
 // Plotly renders hover text as its own restricted HTML subset; escape data values so names render literally.
 const escPlotly = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function hoverText(i, detail, cert) {
+function hoverText(i, res, cert) {
   const t = S.tracts, inc = t.income[i] == null ? "n/a" : `$${fmt(t.income[i])}`;
-  return `<b>${escPlotly(t.nta[i])}</b> (${escPlotly(t.boro[i])})<br>Population ${fmt(t.pop[i])} · median income ${inc}<br>${detail}<br>` +
+  return `<b>${escPlotly(t.nta[i])}</b> (${escPlotly(t.boro[i])})<br>Population ${fmt(t.pop[i])} · median income ${inc}<br>` +
+    (res.what ? `${res.what}: <b>${fmt(res.obs[i])}</b> observed, <b>${fmt(res.exp[i])}</b> expected<br>` : "") + `${res.detail[i]}<br>` +
     ["too little data to judge", "medium certainty", "high certainty"][cert];
 }
 
@@ -261,7 +262,7 @@ function mapFigure(res, scope, selSet, uirev, selRev) {
       const op = inSel === false ? DIMMED : 1;
       const common = { type: "choropleth", geojson: S.geo, locations: g(sub), marker: { opacity: op, line: { color: "white", width: 0.3 } },
         selected: { marker: { opacity: op } }, unselected: { marker: { opacity: op } },
-        text: sub.map((i) => hoverText(i, res.detail[i], res.cert[i])), hovertemplate: "%{text}<extra></extra>" };
+        text: sub.map((i) => hoverText(i, res, res.cert[i])), hovertemplate: "%{text}<extra></extra>" };
       if (thin) {
         data.push({ ...common, z: sub.map(() => 0), colorscale: [[0, NO_DATA], [1, NO_DATA]], showscale: false, name: "too few" });
         continue;
@@ -385,7 +386,40 @@ function ecdfFigure(hists, hasSel) {
 }
 
 // ---- insights (src/insights.py) ----------------------------------------------------------------------------------
-const fmtDays = (d) => (!Number.isFinite(d) ? "n/a" : d < 1 ? `${(d * 24).toFixed(1)} h` : `${d.toFixed(1)} days`);
+function duration(days) {
+  if (!Number.isFinite(days)) return "n/a";
+  if (days < 1 / 24) return "an hour";
+  if (days < 1) {
+    const h = days * 24, text = h >= 10 ? h.toFixed(0) : h.toFixed(1).replace(/\.0$/, "");
+    return `${text} ${text === "1" ? "hour" : "hours"}`;
+  }
+  return `${days.toFixed(1)} days`;
+}
+const gapWords = (a, b) => (Math.abs(a - b) < 1 / 24 ? "less than an hour apart" : `${duration(Math.abs(a - b))} apart`);
+
+function compareWords(observed, expected) {
+  const r = observed / expected;
+  if (!Number.isFinite(r)) return "nothing to compare";
+  if (r >= 2) return `${r.toFixed(1)} times as many as expected`;
+  if (r >= 1.05) return `${Math.round((r - 1) * 100)}% more than expected`;
+  if (r > 0.95) return "about as expected";
+  return `${Math.round((1 - r) * 100)}% fewer than expected`;
+}
+
+// The neighbourhoods furthest above and below expectation, with both numbers.
+function furthest(res, mask) {
+  const g = new Map(), t = S.tracts;
+  for (let i = 0; i < S.T; i++) {
+    if (!mask[i]) continue;
+    const key = `${t.boro[i]}|${t.nta[i]}`, v = g.get(key) ?? { name: t.nta[i], obs: 0, exp: 0, pop: 0 };
+    v.obs += res.obs[i]; v.exp += res.exp[i]; v.pop += S.pop[i];
+    g.set(key, v);
+  }
+  const list = [...g.values()].filter((v) => v.exp >= 30 && v.pop >= 10000).sort((a, b) => a.obs / a.exp - b.obs / b.exp);
+  if (list.length < 2) return "";
+  const say = (v) => `${v.name} (${fmt(v.obs)} observed, ${fmt(v.exp)} expected)`;
+  return `Neighbourhoods furthest above expected: ${say(list.at(-1))}. Furthest below: ${say(list[0])}.`;
+}
 
 // Street conditions scale with streets as much as with people, so compare income thirds on both denominators.
 function denominatorCheck(n, scope, where) {
@@ -395,37 +429,38 @@ function denominatorCheck(n, scope, where) {
   };
   const [nLo, popLo, kmLo] = total(0), [nHi, popHi, kmHi] = total(2);
   if ([nLo, popLo, kmLo, nHi, popHi, kmHi].some((v) => v <= 0)) return "";
-  return `Denominator check (${where}): the highest-income third of tracts files ${fx((nHi / popHi) / (nLo / popLo), 2)}× ` +
+  return `Streets matter too (${where}): the highest-income third of tracts files ${fx((nHi / popHi) / (nLo / popLo), 2)}× ` +
     `as many requests per resident as the lowest third, and ${fx((nHi / kmHi) / (nLo / kmLo), 2)}× per km of street. ` +
     `It has ${fx((kmHi / popHi) / (kmLo / popLo), 2)}× as much street per resident.`;
 }
 
-function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res, hists) {
-  const short = S.short[ctype].toLowerCase(), years = y1 - y0 + 1, span = y0 === y1 ? `${y0}` : `${y0}–${y1}`;
+function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res) {
+  const short = S.short[ctype].toLowerCase().replace("rodents", "rodent"), years = y1 - y0 + 1, span = y0 === y1 ? `${y0}` : `${y0}–${y1}`;
   const where = boro ? S.meta.boroughs[boro] : "New York City";
   const nTr = sum(selMask), pop = sum(S.pop, selMask), n = sum(agg.n, selMask);
   const cityRate = sum(agg.n, S.mapped) / sum(S.pop, S.mapped) / years * 1e5;
   const rate = pop ? n / pop / years * 1e5 : NaN;
-  const lines = [];
-  const scope = hasSel ? (nTr === 1 ? "The selected tract" : `The ${nTr} selected tracts`) : `All ${nTr} mapped tracts in ${where}`;
-  lines.push(`${scope} (${fmt(pop)} residents) filed ${fmt(n)} ${short} requests in ${span}: ${fmt(rate)} per 100k residents per year, ` +
-    `${fx(rate / cityRate, 2)}× the citywide rate (${fmt(cityRate)}).`);
-  if (ctype === "Street Condition") {
-    const scopeMask = S.mapped.map((v, i) => (v && (!boro || S.tracts.boro_code[i] === boro) ? 1 : 0));
-    const line = denominatorCheck(agg.n, scopeMask, where);
+  const area = hasSel ? (nTr === 1 ? "The selected tract" : `The ${nTr} selected tracts`) : where;
+  const narrowed = hasSel || !!boro, lines = [];
+  if (res.what && narrowed) {
+    const obs = sum(res.obs, selMask), exp = sum(res.exp, selMask);
+    const owner = hasSel && nTr !== 1 ? "their" : "its";
+    const basis = res.what === "311 complaints" ? `${owner} number of violations` : `${owner} population`;
+    const noun = { "311 requests": `${short} requests`, "311 complaints": "heat complaints" }[res.what] ?? res.what;
+    lines.push(`${area} (${fmt(pop)} residents): ${fmt(obs)} ${noun} in ${span}, where ${basis} predicts ${fmt(exp)}. That is ${compareWords(obs, exp)}.`);
+  } else {
+    lines.push(`${area} (${fmt(pop)} residents) filed ${fmt(n)} ${short} requests in ${span}: ${fmt(rate)} per 100k residents a year` +
+      (narrowed ? `, against ${fmt(cityRate)} citywide.` : "."));
+    if (res.what) lines.push(`On the map, a tract’s expected number is the citywide total divided up by ${res.what === "311 complaints" ? "its share of violations" : "its share of residents"}.`);
+  }
+  if (res.what && !hasSel) {
+    const line = furthest(res, selMask);
     if (line) lines.push(line);
   }
-  const q = (h, p) => histQuantile(h, S.edges, p);
-  if (sum(hists[0]) >= 30 && sum(hists[2]) >= 30) {
-    const mLo = q(hists[0], 0.5), mHi = q(hists[2], 0.5), pLo = q(hists[0], 0.9), pHi = q(hists[2], 0.9);
-    lines.push(`Median time to close: ${fmtDays(mLo)} in the lowest-income third of tracts vs ${fmtDays(mHi)} in the highest ` +
-      `(${fmtDays(Math.abs(mLo - mHi))} ${mLo > mHi ? "longer" : "shorter"} for lower income). 90th percentile: ${fmtDays(pLo)} vs ${fmtDays(pHi)} ` +
-      `(gap ${fmtDays(Math.abs(pLo - pHi))}, ${pLo > pHi ? "longer" : "shorter"} for lower income).`);
-  } else {
-    lines.push("Too few closed requests in the lowest- or highest-income tiers to compare response times.");
-  }
-  if (hasSel && sum(hists.sel) >= 30) {
-    lines.push(`Selected tracts: median ${fmtDays(q(hists.sel, 0.5))}, 90th percentile ${fmtDays(q(hists.sel, 0.9))} (n = ${fmt(sum(hists.sel))} closed requests).`);
+  if (ctype === "Street Condition") {
+    const scope = S.mapped.map((v, i) => (v && (!boro || S.tracts.boro_code[i] === boro) ? 1 : 0));
+    const line = denominatorCheck(agg.n, scope, where);
+    if (line) lines.push(line);
   }
   const byYear = S.meta.quality[ctype]?.requests_and_geocoded_by_year ?? {};
   let tot = 0, geo = 0;
@@ -435,13 +470,27 @@ function insights(ctype, y0, y1, boro, agg, selMask, hasSel, res, hists) {
     lines.push(`Data caveat: ${pct(1 - geo / tot)} of ${short} requests in ${span} have no coordinates and cannot be mapped ` +
       `(${pct(1 - a[1] / Math.max(a[0], 1))} missing in ${y0}, ${pct(1 - b[1] / Math.max(b[0], 1))} in ${y1}), so counts and trends are understated.`);
   }
-  if (res.note) lines.push("Map note: " + res.note);
+  if (res.note) lines.push(res.note);
+  return lines;
+}
+
+// One-paragraph answer to "how long do requests take?", for the response view.
+function responseLines(hists, hasSel) {
+  if (sum(hists[0]) < 30 || sum(hists[2]) < 30) return ["Too few closed requests in the lowest- or highest-income third to compare response times."];
+  const q = (h, p) => histQuantile(h, S.edges, p);
+  const lines = [[0.5, "Half of requests are closed within"], [0.9, "Nine in ten are closed within"]].map(([p, lead]) => {
+    const a = q(hists[0], p), b = q(hists[2], p);
+    return `${lead} ${duration(a)} in the lowest-income third of tracts and ${duration(b)} in the highest (${gapWords(a, b)}).`;
+  });
+  if (hasSel && sum(hists.sel) >= 30) {
+    lines.push(`Selected tracts: half within ${duration(q(hists.sel, 0.5))}, nine in ten within ${duration(q(hists.sel, 0.9))} (${fmt(sum(hists.sel))} closed requests).`);
+  }
   return lines;
 }
 
 // ---- data table --------------------------------------------------------------------------------------------------
 const COLS = [["nta", "Neighbourhood"], ["boro", "Borough"], ["geoid", "Tract"], ["pop", "Population"], ["income", "Median income ($)"],
-  ["detail", "Value"], ["certainty", "Certainty"]];
+  ["obs", "Observed"], ["exp", "Expected"], ["detail", "Value"], ["certainty", "Certainty"]];
 const tbl = { rows: [], page: 0, size: 12, sort: null, dir: 1 };
 
 function setTable(res, selMask) {
@@ -449,6 +498,7 @@ function setTable(res, selMask) {
   for (let i = 0; i < S.T; i++) {
     if (!selMask[i]) continue;
     rows.push({ nta: t.nta[i], boro: t.boro[i], geoid: t.geoid[i], pop: t.pop[i], income: t.income[i], detail: res.detail[i],
+      obs: res.what ? Math.round(res.obs[i]) : null, exp: res.what ? Math.round(res.exp[i] * 10) / 10 : null,
       certainty: ["low", "medium", "high"][res.cert[i]], _z: Math.abs(res.z[i]) });
   }
   rows.sort((a, b) => (Number.isFinite(b._z) ? b._z : -1) - (Number.isFinite(a._z) ? a._z : -1));
@@ -462,7 +512,7 @@ function renderTable() {
   document.querySelector("#table thead").replaceChildren(head);
   const pages = Math.max(1, Math.ceil(tbl.rows.length / tbl.size));
   tbl.page = Math.max(0, Math.min(tbl.page, pages - 1));
-  const cell = (r, k) => (k === "pop" || k === "income" ? (r[k] == null ? "" : fmt(r[k])) : String(r[k] ?? ""));
+  const cell = (r, k) => (["pop", "income", "obs"].includes(k) ? (r[k] == null ? "" : fmt(r[k])) : String(r[k] ?? ""));
   document.querySelector("#table tbody").replaceChildren(...tbl.rows.slice(tbl.page * tbl.size, (tbl.page + 1) * tbl.size)
     .map((r) => el("tr", {}, ...COLS.map(([k]) => el("td", { text: cell(r, k) })))));
   $("page").textContent = `page ${tbl.page + 1} of ${pages}`;
@@ -604,7 +654,8 @@ async function render() {
   const peakDate = new Date(Date.UTC(2019, 0, 1 + peak)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
   $("cal-title").textContent = `${short}: daily requests` + (daily[peak] > 0 ? `, busiest day ${peakDate} (${fmt(daily[peak])})` : "");
   $("ecdf-title").textContent = `${short}: how fast requests close, by tract income`;
-  $("insight").replaceChildren(...insights(ctype, y0, y1, boro, agg, selMask, hasSel, res, hists).map((t) => el("li", { text: t })));
+  $("insight").replaceChildren(...insights(ctype, y0, y1, boro, agg, selMask, hasSel, res).map((t) => el("li", { text: t })));
+  $("waits").replaceChildren(...responseLines(hists, hasSel).map((t) => el("li", { text: t })));
   $("chips").replaceChildren(el("span", { class: "chip", text: hasSel ? `${sum(selMask)} ${sum(selMask) === 1 ? "tract" : "tracts"} selected` : "none (whole view)" }));
   setTable(res, selMask);
 }

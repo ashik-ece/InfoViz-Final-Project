@@ -26,6 +26,7 @@ legend { padding:0; }
 .insight { border-left:4px solid var(--accent); }
 .insight ul { margin:4px 0 0 16px; padding:0; } .insight li { margin-bottom:6px; line-height:1.4; }
 .insight .foot { color:var(--muted); font-size:12px; margin-top:8px; }
+.answer { margin:4px 0 6px 16px; padding:0; } .answer li { margin-bottom:3px; line-height:1.4; }
 .finder { min-width:300px; flex:1; max-width:420px; }
 .chip { display:inline-flex; gap:8px; align-items:center; background:#EEF0F2; border:1px solid #9AA3AB; color:#1F1F1F; border-radius:14px; padding:2px 10px; font-size:12px; margin-right:6px; }
 button.btn { background:#fff; color:var(--ink); border:1px solid #8C8C8C; border-radius:4px; padding:4px 10px; font-size:12px; cursor:pointer; }

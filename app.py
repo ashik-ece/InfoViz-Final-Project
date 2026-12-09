@@ -82,10 +82,11 @@ app.layout = html.Div(className="app", children=[
     html.Div(className="bottom", children=[
         html.Section(className="panel", children=[
             html.H2([html.Span("D", className="tag"), html.Span(id="ecdf-title")]),
+            html.Ul(id="waits", className="answer"),
             html.P("Curves further left = faster. Income thirds are computed across mapped tracts in the borough filter.", className="sub"),
             dcc.Graph(id="ecdf", config={"displaylogo": False, "displayModeBar": False}),
         ]),
-        html.Section(className="panel insight", children=[html.H2("Insight panel (auto-generated)"), html.Ul(id="insight"),
+        html.Section(className="panel insight", children=[html.H2("In plain words"), html.Ul(id="insight"),
             html.P("Descriptive, not causal: income is correlated with building age, tenure, language and policing patterns.", className="foot")]),
     ]),
     html.Details(className="tbl", children=[
@@ -93,7 +94,8 @@ app.layout = html.Div(className="app", children=[
         dash_table.DataTable(id="table", page_size=12, sort_action="native", export_format="csv", style_table={"overflowX": "auto"},
                              style_header={"fontWeight": "600", "backgroundColor": "#EEF0F2"}, style_cell={"fontSize": 12, "padding": "4px 8px", "textAlign": "left"},
                              columns=[{"name": n, "id": i} for i, n in [("nta", "Neighbourhood"), ("boro", "Borough"), ("geoid", "Tract"), ("pop", "Population"),
-                                                                        ("income", "Median income ($)"), ("detail", "Value"), ("certainty", "Certainty")]]),
+                                                                        ("income", "Median income ($)"), ("obs", "Observed"), ("exp", "Expected"),
+                                                                        ("detail", "Value"), ("certainty", "Certainty")]]),
     ]),
     html.Details(className="how", children=[
         html.Summary("How to read this dashboard"),
@@ -101,6 +103,9 @@ app.layout = html.Div(className="app", children=[
             html.Li("Raw counts ignore how many people live in each tract (the choropleth trap). Census tracts are drawn to similar sizes, so the "
                     "distortion is milder than on county maps, but counts and rates still pick different hot spots. Rate per 100k divides by population; "
                     "Bayesian surprise also shrinks small-tract noise and shows how far each tract departs from what its population predicts."),
+            html.Li("The surprise map is a Bayesian surprise map: how far the data move our belief away from “this tract is like the city”, "
+                    "measured in bits and given a sign. It grows with both the size of a difference and the amount of data behind it, "
+                    "so a deep colour is not simply a high rate. Colours stop deepening at the most extreme 5% of tracts."),
             html.Li("Purple = fewer than expected (or faster), light grey = as expected, orange = more than expected (or slower). "
                     "Expected means in proportion to residents, so a colour alone cannot say whether a tract has more problems or reports more of them."),
             html.Li("Burden uses HPD heat / hot-water violations, which an inspector has confirmed. Inspections usually start with a complaint, though: about 9 in 10 of these "
@@ -139,7 +144,7 @@ def neighbourhood_options(boro):
 @app.callback(
     Output("map", "figure"), Output("cal", "figure"), Output("sm", "figure"), Output("ecdf", "figure"),
     Output("map-title", "children"), Output("cal-title", "children"), Output("ecdf-title", "children"),
-    Output("insight", "children"), Output("chips", "children"), Output("table", "data"),
+    Output("insight", "children"), Output("chips", "children"), Output("table", "data"), Output("waits", "children"),
     Input("f-type", "value"), Input("f-years", "value"), Input("f-boro", "value"), Input("f-layer", "value"), Input("f-enc", "value"),
     Input("sel", "data"), State("clear", "n_clicks"), State("f-nta", "value"),
 )
@@ -164,7 +169,8 @@ def update(ctype, years, boro, layer, enc, selected, clears, neighbourhood=None)
     peak = int(daily.argmax()) if daily.any() else 0
     cal_title = f"{short}: daily requests" + (f", busiest day {(pd.Timestamp('2019-01-01') + pd.Timedelta(days=peak)):%d %b %Y} ({int(daily.max()):,})" if daily.any() else "")
     ecdf_title = f"{short}: how fast requests close, by tract income"
-    bullets = [html.Li(t) for t in insights.build(store, ctype, y0, y1, borough, sel_mask, has_sel, res, curves, None)]
+    bullets = [html.Li(t) for t in insights.build(store, ctype, y0, y1, borough, sel_mask, has_sel, res)]
+    waits = [html.Li(t) for t in insights.response_lines(curves, has_sel)]
     chips = [html.Span(f"{int(sel_mask.sum())} tracts selected", className="chip")] if has_sel else [html.Span("none (whole view)", className="chip")]
 
     t = res.table
@@ -172,8 +178,10 @@ def update(ctype, years, boro, layer, enc, selected, clears, neighbourhood=None)
     t["certainty"] = t.cert.map({0: "low", 1: "medium", 2: "high"})
     t["income"] = t.income.round(0)
     t["pop"] = t["pop"].round(0)
+    t["obs"] = t.obs.round(0) if res.what else None         # no observed / expected counts on the response layer
+    t["exp"] = t.exp.round(1) if res.what else None
     t = t.reindex(t.z.abs().sort_values(ascending=False, na_position="last").index)
-    return fig_map, fig_cal, fig_sm, fig_ecdf, res.headline, cal_title, ecdf_title, bullets, chips, t[["nta", "boro", "geoid", "pop", "income", "detail", "certainty"]].to_dict("records")
+    return fig_map, fig_cal, fig_sm, fig_ecdf, res.headline, cal_title, ecdf_title, bullets, chips, t[["nta", "boro", "geoid", "pop", "income", "obs", "exp", "detail", "certainty"]].to_dict("records"), waits
 
 
 if __name__ == "__main__":

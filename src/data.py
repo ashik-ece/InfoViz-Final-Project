@@ -36,6 +36,7 @@ class LayerResult:
     headline: str
     note: str
     withhold_thin: bool = True   # grey out tracts with too little data (not needed for raw counts)
+    what: str = ""               # what the observed and expected counts are counts of
 
 
 class Store:
@@ -111,11 +112,11 @@ class Store:
             df["z"] = ratio.clip(-1, 1)
             df.loc[df.n_valid < MIN_RESP_FADED, "z"] = np.nan
             df["cert"] = np.select([df.n_valid >= MIN_RESP_FULL, df.n_valid >= MIN_RESP_FADED], [2, 1], 0)
-            df["detail"] = ("Median " + df.med.round(1).astype(str) + " days (n=" + df.n_valid.astype(str)
-                            + "); city median " + f"{city_med:.1f}" + " days")
+            df["detail"] = ("Median " + df.med.round(1).astype(str) + " days to close (" + df.n_valid.astype(str)
+                            + " requests); city median " + f"{city_med:.1f}" + " days")
             res = dict(zmin=-1, zmax=1, diverging=True, colorbar_title="Median days to close<br>vs city median",
                        tickvals=[-1, 0, 1], ticktext=["faster (≤½×)", "city median", "slower (≥2×)"],
-                       headline=f"{title}: how long tracts wait", note="Tracts with fewer than 20 closed requests are grey with a cross.")
+                       headline=f"{title}: where do requests take longer to close?", note="Tracts with fewer than 20 closed requests are grey with a cross.")
         elif layer in ("propensity", "burden", "gap"):
             if layer == "burden":
                 if ctype != HEAT:
@@ -150,7 +151,7 @@ class Store:
                 zmax = float(np.nanpercentile(obs[m_city], 97))
                 res = dict(zmin=0, zmax=zmax, diverging=False, colorbar_title=f"{what}<br>(total)",
                            tickvals=[0, zmax], ticktext=["0", f"{zmax:,.0f}+"],
-                           headline=f"{title}: raw counts (not adjusted for population)", withhold_thin=False,
+                           headline=f"{title}: total requests (not adjusted for population)", withhold_thin=False,
                            note="Raw counts ignore how many people live in each tract; compare with rate or surprise.")
             elif encoding == "rate":
                 df["z"] = rate
@@ -158,24 +159,24 @@ class Store:
                 unit = "complaints per violation" if layer == "gap" else "per 100k residents per year"
                 res = dict(zmin=0, zmax=zmax, diverging=False, colorbar_title=f"{what}<br>{unit}",
                            tickvals=[0, zmax], ticktext=["0", f"{zmax:,.0f}+"],
-                           headline=f"{title}: normalised rate ({unit})", note="")
+                           headline=f"{title}: {unit}", note="")
             else:
                 c = float(np.nanpercentile(np.abs(df.surprise[m_city]), 95))
                 c = max(round(c, 1), 0.5)
                 df["z"] = df.surprise.clip(-c, c)
-                low, high = {"propensity": ("fewer requests", "more requests"),
-                             "burden": ("fewer violations", "more violations"),
-                             "gap": ("fewer per violation", "more per violation")}[layer]
-                res = dict(zmin=-c, zmax=c, diverging=True, colorbar_title="Bayesian surprise<br>(bits, signed)",
-                           tickvals=[-c, 0, c], ticktext=[low, "as expected", high],
-                           headline={"propensity": f"{title}: surprise vs population-expected requests",
-                                     "burden": "Heat / hot water: HPD violations vs population",
-                                     "gap": "Heat / hot water: complaints vs HPD violations"}[layer],
-                           note=f"Scale clipped at ±{c} bits. Tracts with too few expected events are grey with a cross."
+                res = dict(zmin=-c, zmax=c, diverging=True, tickvals=[-c, 0, c],
+                           ticktext=["clearly fewer", "as expected", "clearly more"],
+                           colorbar_title={"propensity": "Requests compared with expected",
+                                           "burden": "Violations compared with expected",
+                                           "gap": "Complaints per violation, compared with average"}[layer],
+                           headline={"propensity": f"{title}: where are requests unusual?",
+                                     "burden": "Heat / hot water: where are violations unusual?",
+                                     "gap": "Heat / hot water: where do complaints and violations part ways?"}[layer],
+                           note="A deeper colour means clearer evidence that the tract differs from expected."
                                 + ("" if layer == "propensity" else " Most violations follow a 311 complaint, so tenants who never call are largely missing here too."))
-            df["detail"] = (f"{what}: " + df.obs.round(0).astype(int).astype(str) + " observed vs "
-                            + df.exp.round(1).astype(str) + " expected (×" + df.theta.round(2).astype(str)
-                            + ", 95% CI " + df.theta_lo.round(2).astype(str) + "–" + df.theta_hi.round(2).astype(str) + ")")
+            df["detail"] = (df.theta.map("{:.2f}".format) + "× expected (likely range " + df.theta_lo.map("{:.2f}".format)
+                            + "–" + df.theta_hi.map("{:.2f}".format) + ")")
+            res["what"] = what
         else:
             raise ValueError(layer)
 
