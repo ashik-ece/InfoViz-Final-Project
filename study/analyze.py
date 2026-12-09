@@ -154,7 +154,7 @@ def latex(data: pd.DataFrame, key: dict, figure_name: str) -> str:
            r"Encoding & Error rate & Errors, counts agree & Errors, counts mislead & Can't tell & Time (s) \\ \midrule",
            *rows, r"\bottomrule\end{tabular}\end{table}",
            r"\begin{figure}[htbp]\centering",
-           r"\includegraphics[width=0.85\linewidth]{%s}" % figure_name,
+           r"\includegraphics[width=0.7\linewidth]{%s}" % figure_name,
            r"\caption{Each participant's error rate and median time; the bar marks the mean.}\label{fig:study}\end{figure}"]
     return "\n".join(out) + "\n"
 
