@@ -131,6 +131,38 @@ def income_by_type(findings: dict) -> None:
     plt.close(fig)
 
 
+def groups_against_median(findings: dict) -> None:
+    """Median tract in each third of income and of limited-English households, relative to the typical tract."""
+    data = findings["groups_against_the_median"]
+    order = sorted(data["income"]["types"], key=lambda t: max(data["income"]["types"][t]["ratio_to_typical_tract"].values())
+                   / min(data["income"]["types"][t]["ratio_to_typical_tract"].values()))
+    y = np.arange(len(order))
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.35), sharey=True)
+    titles = {"income": "(a) Thirds of tracts by median income", "language": "(b) Thirds by households with limited English"}
+    names = {"income": ("lowest-income", "middle", "highest-income"), "language": ("fewest limited-English", "middle", "most limited-English")}
+    for ax, grouping in zip(axes, ("income", "language")):
+        ax.set_xscale("log")
+        ax.axvline(1, color=P.MUTED, linewidth=0.8, linestyle=(0, (3, 2)))
+        for k, tier in enumerate(("lowest", "middle", "highest")):
+            r = np.array([data[grouping]["types"][t]["ratio_to_typical_tract"][tier] for t in order])
+            lo = np.array([data[grouping]["types"][t]["interval_95"][tier][0] for t in order])
+            hi = np.array([data[grouping]["types"][t]["interval_95"][tier][1] for t in order])
+            ax.errorbar(r, y + (1 - k) * 0.24, xerr=[r - lo, hi - r], fmt=TIER_MARKERS[k], ms=4.2, color=P.TIER[k]["color"],
+                        elinewidth=1.1, capsize=1.6, label=names[grouping][k], zorder=3)
+        ax.set_title(titles[grouping], loc="left")
+        ax.set_yticks(y, order)
+        ax.set_xlim(0.4, 2.7)
+        ax.xaxis.set_major_locator(FixedLocator([0.5, 1, 2]))
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.set_xticklabels(["0.5×", "1×", "2×"])
+        ax.set_xlabel("median tract in the third ÷ typical tract (bars: 95% interval)", fontsize=7)
+        ax.legend(frameon=False, fontsize=6.5, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncols=3, handletextpad=0.2, columnspacing=1.0)
+        _clean(ax)
+    fig.tight_layout()
+    fig.savefig(OUT / "results_groups.png", bbox_inches="tight", pad_inches=0.03)
+    plt.close(fig)
+
+
 def response(findings: dict) -> None:
     data = findings["response_times"]
     types = list(data)
@@ -162,6 +194,7 @@ def main() -> None:
     encodings_maps(get_store())
     denominator(findings)
     income_by_type(findings)
+    groups_against_median(findings)
     response(findings)
     print("wrote", ", ".join(sorted(p.name for p in OUT.glob("results_*.png"))))
 
