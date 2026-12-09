@@ -9,6 +9,7 @@ import pandas as pd
 
 from src.config import BOROUGHS, COMPLAINT_TYPES, PROCESSED, YEARS
 from src.data import HEAT, TYPES, Store, get_store
+from src.groups import GROUPINGS, group_table, grouping_uncertainty
 
 OUT = PROCESSED / "findings.json"
 Y0, Y1 = YEARS[0], YEARS[-1]
@@ -140,12 +141,41 @@ def by_race_and_ethnicity(store: Store) -> dict:
     return out
 
 
+def groups_against_the_median(store: Store) -> dict:
+    """Median tract in each third of income or of limited-English households, relative to the typical tract.
+
+    Also how far the thirds themselves can be trusted: the share of tracts that change third when every income or
+    language share is redrawn within its ACS margin of error, and the resulting range of the high-to-low ratio.
+    """
+    out = {}
+    for name in GROUPINGS:
+        rows = group_table(store, name, Y0, Y1, None)
+        unc = grouping_uncertainty(store, name, Y0, Y1)
+        types = {}
+        for c in TYPES:
+            r = [x for x in rows if x["ctype"] == c]
+            u = unc["types"][c]
+            types[COMPLAINT_TYPES[c]["short"]] = {
+                "ratio_to_typical_tract": {t: round(x["ratio"], 2) for t, x in zip(TIERS, r)},
+                "interval_95": {t: [round(x["lo"], 2), round(x["hi"], 2)] for t, x in zip(TIERS, r)},
+                "highest_over_lowest": round(u["high_over_low"], 2),
+                "highest_over_lowest_within_survey_error": [round(min(u["high_over_low"], u["range_low"]), 2),
+                                                            round(max(u["high_over_low"], u["range_high"]), 2)],
+            }
+        out[name] = {"tracts_in_thirds": unc["tracts"], "share_changing_third_in_a_redraw": round(unc["share_changing_third_mean"], 3),
+                     "types": types}
+    out["rank_correlation_income_vs_limited_english"] = round(float(
+        store.tracts.median_income[store.mapped].corr(store.tracts.pct_lep[store.mapped], method="spearman")), 2)
+    return out
+
+
 def compute(store: Store) -> dict:
     return {"years": [Y0, Y1], "overview": overview(store), "count_versus_population": count_versus_population(store),
             "requests_per_100k_by_income": requests_by_income(store),
             "street_condition_robustness": street_condition_robustness(store), "heat": heat(store),
             "response_times": response_times(store),
-            "by_race_and_ethnicity": by_race_and_ethnicity(store)}
+            "by_race_and_ethnicity": by_race_and_ethnicity(store),
+            "groups_against_the_median": groups_against_the_median(store)}
 
 
 def main() -> None:
